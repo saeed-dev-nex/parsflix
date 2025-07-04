@@ -1,3 +1,7 @@
+import AppError from '../../utils/AppError.js';
+import prisma from '../../config/db.js';
+import { MovieStatus } from '@prisma/client';
+
 /**
  *  service for get list of public movies Published status
  * @param {object} options - Options object {page, limit, sortBy, sortOrder, genreId, search}
@@ -165,11 +169,14 @@ export const getMovieFilterOptionsService = async () => {
     const countriesPromise = prisma.movie.findMany({
       where: {
         status: { in: [MovieStatus.PUBLISHED, MovieStatus.ARCHIVED] },
-        countryOfOrigin: { not: null, not: '' },
+        // اطمینان از اینکه فیلد خالی یا null نیست
+        AND: [
+          { countryOfOrigin: { not: null } },
+          { countryOfOrigin: { not: '' } },
+        ],
       },
-      distinct: ['countryOfOrigin'],
       select: { countryOfOrigin: true },
-      orderBy: { countryOfOrigin: 'asc' },
+      distinct: ['countryOfOrigin'], // distinct همچنان می‌تواند استفاده شود
     });
 
     const [genres, distinctYearDates, distinctCountries] = await Promise.all([

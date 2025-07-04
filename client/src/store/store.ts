@@ -8,6 +8,7 @@ import seriesReducer from './slices/seriesSlice'; // برای مدیریت سر�
 import seasonAdminReducer from './slices/seasonSlice';
 import episodeAdminReducer from './slices/episodeSlice';
 import homepageReducer from './slices/homepageSlice';
+import publicContentReducer from './slices/publicContentSlice';
 export const store = configureStore({
   reducer: {
     auth: authReducer,
@@ -19,6 +20,7 @@ export const store = configureStore({
     seasonAdmin: seasonAdminReducer,
     episodeAdmin: episodeAdminReducer,
     homepage: homepageReducer,
+    publicContent: publicContentReducer,
   },
 
   devTools: process.env.NODE_ENV !== 'production',

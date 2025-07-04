@@ -50,7 +50,9 @@ export default function AddMovieModal({
   onSuccess,
 }: AddMovieModalProps) {
   const dispatch = useDispatch<AppDispatch>();
-  const isLoading = useSelector((state: RootState) => state.movies.isLoadingList);
+  const isLoading = useSelector(
+    (state: RootState) => state.movies.isLoadingList
+  );
   const error = useSelector((state: RootState) => state.movies.error);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -425,10 +427,20 @@ export default function AddMovieModal({
               onChange={handleStatusChange}
               label='وضعیت انتشار'
             >
-              <MenuItem value={MovieStatus.PENDING}>در انتظار انتشار</MenuItem>
-              <MenuItem value={MovieStatus.UPCOMING}>به زودی</MenuItem>
-              <MenuItem value={MovieStatus.PUBLISHED}>منتظر شده</MenuItem>
-              <MenuItem value={MovieStatus.ARCHIVED}>آرشیو شده</MenuItem>
+              {Object.values(MovieStatus).map((s) => (
+                <MenuItem
+                  key={s}
+                  value={s}
+                >
+                  {s === 'PENDING'
+                    ? 'در انتظار تایید '
+                    : s === 'PUBLISHED'
+                    ? 'منتشر شده'
+                    : s === 'ARCHIVED'
+                    ? 'آرشیو شده'
+                    : 'بزودی'}
+                </MenuItem>
+              ))}
             </Select>
           </FormControl>
         </form>

@@ -83,6 +83,7 @@ model Movie {
   tmdbId            Int         @unique
   title             String
   originalTitle     String?
+  countryOfOrigin    String? 
   tagline           String?
   description       String?     @db.Text
   releaseDate       DateTime?
@@ -164,6 +165,7 @@ model Series {
   tmdbId             Int          @unique // ID سریال در TMDB (اجباری)
   title              String       // name
   originalTitle      String?      // original_name
+  countryOfOrigin     String? 
   tagline            String?
   description        String?      @db.Text // overview
   firstAirDate       DateTime?    // first_air_date

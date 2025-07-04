@@ -12,14 +12,29 @@ import AppError from '../../utils/AppError.js';
 export const getPublicMoviesList = async (req, res, next) => {
   console.log('--- Entered getPublicMoviesList Controller ---');
   try {
-    const { page, limit, sortBy, sortOrder /*, genreId, search */ } = req.query;
+    // --->>> استخراج کامل و صحیح تمام پارامترهای مورد انتظار از req.query <<<---
+    const {
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+      genreId,
+      year,
+      minImdbRating,
+      country,
+      search,
+    } = req.query;
+    // ----------------------------------------------------------------------
+
+    console.log('[PublicMovieController] Received query params:', req.query); // لاگ برای بررسی
+
     const result = await getPublicMoviesService({
-      page: page ? parseInt(page, 10) : undefined,
-      limit: limit ? parseInt(limit, 10) : undefined,
+      page: page ? parseInt(page) : undefined,
+      limit: limit ? parseInt(limit) : undefined,
       sortBy: sortBy,
       sortOrder: sortOrder,
       genreId: genreId,
-      year: year ? parseInt(year, 10) : undefined,
+      year: year ? parseInt(year) : undefined,
       minImdbRating: minImdbRating ? parseFloat(minImdbRating) : undefined,
       country: country,
       search: search,
@@ -29,7 +44,6 @@ export const getPublicMoviesList = async (req, res, next) => {
     next(error);
   }
 };
-
 /**
  * کنترلر برای دریافت جزئیات یک فیلم عمومی
  */

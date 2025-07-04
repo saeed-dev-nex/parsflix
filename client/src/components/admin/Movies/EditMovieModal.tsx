@@ -551,9 +551,7 @@ export default function EditMovieModal({
                     disabled={isLoadingUpdate}
                   />
                 </Grid>
-                <Grid
-                  size={{xs:12}}
-                >
+                <Grid size={{ xs: 12 }}>
                   <TextField
                     label='شعار فیلم (Tagline)'
                     name='tagline'
@@ -577,7 +575,7 @@ export default function EditMovieModal({
                     disabled={isLoadingUpdate}
                   />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <DatePicker
                     label='تاریخ انتشار (شمسی)'
                     value={formData.releaseDate}
@@ -586,6 +584,49 @@ export default function EditMovieModal({
                     slotProps={{
                       textField: { fullWidth: true, variant: 'outlined' },
                     }}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Autocomplete
+                    multiple
+                    id='movie-contries-edit-autocomplete'
+                    options={allGenres || []}
+                    value={
+                      allGenres?.filter((genre) =>
+                        selectedGenreIds.includes(genre.id)
+                      ) || []
+                    }
+                    onChange={handleGenreChange}
+                    getOptionLabel={(option) => option.name || ''}
+                    isOptionEqualToValue={(option, value) =>
+                      option.id === value.id
+                    }
+                    renderOption={(props, option, { selected }) => (
+                      <li {...props}>
+                        <Checkbox checked={selected} /> {option.name}
+                      </li>
+                    )}
+                    renderTags={(value, getTagProps) =>
+                      value.map((option, index) => (
+                        <Chip
+                          label={option.name}
+                          {...getTagProps({ index })}
+                          key={option.id}
+                        />
+                      ))
+                    }
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        variant='outlined'
+                        label='ژانرها'
+                        placeholder='انتخاب ژانر(ها)...'
+                      />
+                    )}
+                    loading={isLoadingGenres}
+                    loadingText='در حال بارگذاری ژانرها...'
+                    disabled={isLoadingUpdate}
+                    fullWidth
                   />
                 </Grid>
                 <Grid size={{ xs: 12 }}>
@@ -667,11 +708,20 @@ export default function EditMovieModal({
                       onChange={handleChange}
                       label='وضعیت انتشار'
                     >
-                      <MenuItem value={MovieStatus.PENDING}>در انتظار</MenuItem>
-                      <MenuItem value={MovieStatus.PUBLISHED}>
-                        منتشر شده
-                      </MenuItem>
-                      <MenuItem value={MovieStatus.ARCHIVED}>بایگانی</MenuItem>
+                      {Object.values(MovieStatus).map((s) => (
+                        <MenuItem
+                          key={s}
+                          value={s}
+                        >
+                          {s === 'PENDING'
+                            ? 'در انتظار تایید '
+                            : s === 'PUBLISHED'
+                            ? 'منتشر شده'
+                            : s === 'ARCHIVED'
+                            ? 'آرشیو شده'
+                            : 'بزودی'}
+                        </MenuItem>
+                      ))}
                     </Select>
                   </FormControl>
                 </Grid>

@@ -91,8 +91,13 @@ export default function LoggedInHomePage({
           itemProps={{ displayRank: true }}
         />
         <ContentCarousel
-          title='فیلم های در انتظار اکران'
+          title='فیلم های آینده'
           items={upcomingMovies}
+          idSuffix='upcoming'
+        />
+        <ContentCarousel
+          title='سریال های آینده'
+          items={upcomingSeries}
           idSuffix='upcoming'
         />
         {/* می‌توانید ردیف‌های دیگری اضافه کنید */}

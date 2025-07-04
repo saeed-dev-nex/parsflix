@@ -6,7 +6,8 @@ import {
   MovieFilterOptions,
   PublicMoviesApiResponse,
 } from '@/types';
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { RootState } from '../store';
 
 interface PublicContentState {
   movies: MediaItem[];
@@ -49,14 +50,27 @@ export const fetchPublicMovies = createAsyncThunk<
   async (params = { page: 1, limit: 20 }, { rejectWithValue }) => {
     try {
       // اندپوینت GET /public-movies یا /movies (بسته به تنظیمات روت شما)
-      const responseData = await apiGet('/public-movies', { params });
+      // تبدیل پارامترها به آبجکت ساده برای سازگاری با apiGet
+      const queryParams: Record<
+        string,
+        string | number | boolean | null | undefined
+      > = {
+        ...(params || {}),
+      };
+      const responseData = await apiGet('/public-movies', {
+        params: queryParams,
+      });
       if (responseData?.status === 'success' && responseData?.data) {
         return responseData.data as PublicMoviesApiResponse;
       } else {
-        throw new Error(responseData?.message || '...');
+        throw new Error(
+          responseData?.message || 'ساختار پاسخ لیست فیلم‌های عمومی نامعتبر است'
+        );
       }
     } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+      return rejectWithValue({
+        message: error.message || 'خطا در واکشی لیست فیلم‌های عمومی',
+      } as AuthError);
     }
   }
 );
@@ -70,10 +84,15 @@ export const fetchMovieFilterOptions = createAsyncThunk<MovieFilterOptions>(
       if (responseData?.status === 'success' && responseData?.data) {
         return responseData.data as MovieFilterOptions;
       } else {
-        throw new Error(responseData?.message || '...');
+        throw new Error(
+          responseData?.message ||
+            'ساختار پاسخ گزینه‌های فیلتر فیلم نامعتبر است'
+        );
       }
     } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+      return rejectWithValue({
+        message: error.message || 'خطا در واکشی گزینه‌های فیلتر فیلم',
+      } as AuthError);
     }
   }
 );
@@ -90,10 +109,15 @@ export const fetchNewestMoviesSlider = createAsyncThunk<MediaItem[], number>(
       if (responseData?.status === 'success' && responseData?.data?.items) {
         return responseData.data.items as MediaItem[];
       } else {
-        throw new Error(responseData?.message || '...');
+        throw new Error(
+          responseData?.message ||
+            'ساختار پاسخ اسلایدر جدیدترین فیلم‌ها نامعتبر است'
+        );
       }
     } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+      return rejectWithValue({
+        message: error.message || 'خطا در واکشی اسلایدر جدیدترین فیلم‌ها',
+      } as AuthError);
     }
   }
 );
@@ -101,7 +125,14 @@ export const fetchNewestMoviesSlider = createAsyncThunk<MediaItem[], number>(
 const publicContentSlice = createSlice({
   name: 'publicContent',
   initialState,
-  reducers: {},
+  reducers: {
+    clearPublicContentError: (state) => {
+      state.error = null;
+    },
+    setPublicMoviesCurrentPage: (state, action: PayloadAction<number>) => {
+      state.currentPage = action.payload;
+    },
+  },
   extraReducers: (builder) => {
     builder
       // Fetch Public Movies
@@ -124,6 +155,7 @@ const publicContentSlice = createSlice({
       // Fetch Filter Options
       .addCase(fetchMovieFilterOptions.pending, (s) => {
         s.isLoadingMovieFilterOptions = true;
+        s.error = null;
       })
       .addCase(fetchMovieFilterOptions.fulfilled, (s, a) => {
         s.isLoadingMovieFilterOptions = false;
@@ -136,6 +168,7 @@ const publicContentSlice = createSlice({
       // Fetch Newest Movies Slider
       .addCase(fetchNewestMoviesSlider.pending, (s) => {
         s.isLoadingNewestMovies = true;
+        s.error = null;
       })
       .addCase(fetchNewestMoviesSlider.fulfilled, (s, a) => {
         s.isLoadingNewestMovies = false;
@@ -147,5 +180,26 @@ const publicContentSlice = createSlice({
       });
   },
 });
-export const publicContentActions = publicContentSlice.actions;
+export const { clearPublicContentError, setPublicMoviesCurrentPage } =
+  publicContentSlice.actions;
 export default publicContentSlice.reducer;
+export const selectPublicMovies = (state: RootState) =>
+  state.publicContent.movies;
+export const selectNewestMoviesSlider = (state: RootState) =>
+  state.publicContent.newestMoviesSlider;
+export const selectMovieFilterOptions = (state: RootState) =>
+  state.publicContent.movieFilterOptions;
+export const selectPublicMoviesPagination = (state: RootState) => ({
+  totalItems: state.publicContent.totalMovies,
+  totalPages: state.publicContent.totalPages,
+  currentPage: state.publicContent.currentPage,
+  itemsPerPage: state.publicContent.limit,
+});
+export const selectIsLoadingPublicMovies = (state: RootState) =>
+  state.publicContent.isLoadingMovies;
+export const selectIsLoadingMovieFilterOptions = (state: RootState) =>
+  state.publicContent.isLoadingMovieFilterOptions;
+export const selectIsLoadingNewestSlider = (state: RootState) =>
+  state.publicContent.isLoadingNewestMovies;
+export const selectPublicContentError = (state: RootState) =>
+  state.publicContent.error;

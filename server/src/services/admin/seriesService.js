@@ -530,6 +530,11 @@ export const createSeriesService = async (inputData, userId) => {
             tmdbId: parsedTmdbId,
             title: tmdbDetails.name || 'بدون عنوان',
             originalTitle: tmdbDetails.original_name,
+            countryOfOrigin:
+              tmdbDetails.production_countries &&
+              tmdbDetails.production_countries.length > 0
+                ? tmdbDetails.production_countries.map((c) => c.name).join(', ') // ذخیره نام کشورها با کاما
+                : null,
             tagline: tmdbDetails.tagline,
             description: tmdbDetails.overview,
             firstAirDate: tmdbDetails.first_air_date

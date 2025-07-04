@@ -97,24 +97,6 @@ export default function AdminMoviesPage() {
 
     // onClose به صورت خودکار در مودال صدا زده می‌شود و مودال بسته می‌شود
   };
-  // --- توابع مربوط به حذف ---
-  const handleDeleteMovie = (id: string) => {
-    console.log('Delete movie requested:', id);
-    // ذخیره ID فیلم و باز کردن دیالوگ تایید
-    setConfirmDeleteState({ open: true, movieId: id });
-  };
-  const handleUpdateMovieSuccess = () => {
-    console.log('Movie updated successfully, refreshing list...');
-    handleCloseEditModal(); // بستن مودال ویرایش
-    loadMovies(paginationModel); // رفرش کردن لیست
-    // نمایش Snackbar موفقیت (اگر در مودال مدیریت نشده باشد)
-  };
-
-  const handleViewMovie = (id: string) => {
-    console.log('View movie clicked:', id);
-    // TODO: Implement view movie functionality
-  };
-  // ------------------
   // Confirm Dialog Modal Handlers
 
   const handleConfirmDelete = async () => {
@@ -122,6 +104,8 @@ export default function AdminMoviesPage() {
 
     console.log('Confirming delete for movie:', confirmDeleteState.movieId);
     const movieIdToDelete = confirmDeleteState.movieId;
+    console.log('🚀 ~ handleConfirmDelete ~ movieIdToDelete:', movieIdToDelete);
+
     handleCloseConfirmDialog(); // بستن دیالوگ
 
     try {
@@ -145,6 +129,26 @@ export default function AdminMoviesPage() {
       });
     }
   };
+
+  // --- توابع مربوط به حذف ---
+  const handleDeleteMovie = (id: string) => {
+    console.log('Delete movie requested:', id);
+    // ذخیره ID فیلم و باز کردن دیالوگ تایید
+    setConfirmDeleteState({ open: true, movieId: id });
+  };
+  const handleUpdateMovieSuccess = () => {
+    console.log('Movie updated successfully, refreshing list...');
+    handleCloseEditModal(); // بستن مودال ویرایش
+    loadMovies(paginationModel); // رفرش کردن لیست
+    // نمایش Snackbar موفقیت (اگر در مودال مدیریت نشده باشد)
+  };
+
+  const handleViewMovie = (id: string) => {
+    console.log('View movie clicked:', id);
+    // TODO: Implement view movie functionality
+  };
+  // ------------------
+
   const handleCloseConfirmDialog = () => {
     // بستن دیالوگ تایید
     setConfirmDeleteState({ open: false, movieId: null });

@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
 // Enum برای وضعیت فیلم (مطمئن شوید در schema.prisma هم تعریف شده)
-const movieStatusEnum = z.enum(['PENDING', 'PUBLISHED', 'ARCHIVED'], {
-  errorMap: (issue, ctx) => ({
-    message: 'وضعیت نامعتبر است. مقادیر مجاز: PENDING, PUBLISHED, ARCHIVED',
-  }),
-});
+const movieStatusEnum = z.enum(
+  ['PENDING', 'PUBLISHED', 'ARCHIVED', 'UPCOMING'],
+  {
+    errorMap: (issue, ctx) => ({
+      message: 'وضعیت نامعتبر است. مقادیر مجاز: PENDING, PUBLISHED, ARCHIVED',
+    }),
+  }
+);
 
 // Schema برای داده‌های ارسالی هنگام ایجاد فیلم از طریق TMDB ID
 export const createMovieSchema = z.object({

@@ -62,7 +62,7 @@ router.put(
 router.delete(
   '/:id',
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
-  validate(createMovieSchema),
+
   deleteMovieController
 );
 export default router;

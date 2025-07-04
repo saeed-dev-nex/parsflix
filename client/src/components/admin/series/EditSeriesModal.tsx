@@ -544,7 +544,17 @@ export default function EditSeriesModal({
                           key={s}
                           value={s}
                         >
-                          {s}
+                          {s === 'PENDING'
+                            ? 'در انتظار تایید '
+                            : s === 'PUBLISHED'
+                            ? 'منتشر شده'
+                            : s === 'ARCHIVED'
+                            ? 'آرشیو شده'
+                            : s === 'ENDED'
+                            ? 'خاطمه یافته'
+                            : s === 'CANCELED'
+                            ? 'لغو شده'
+                            : 'بزودی'}
                         </MenuItem>
                       ))}
                     </Select>

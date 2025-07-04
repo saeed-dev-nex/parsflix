@@ -525,7 +525,7 @@ export interface FetchPublicMoviesParams {
 }
 
 export interface PublicMoviesApiResponse {
-  movies: MovieAdminList[];
+  movies: MediaItem[];
   totalMovies: number;
   totalPages: number;
   currentPage: number;

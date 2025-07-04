@@ -34,7 +34,12 @@ export default function MediaCard({
 
   return (
     <Box
-      sx={{ position: 'relative', display: 'flex', alignItems: 'flex-start' }}
+      sx={{
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'flex-start',
+        width: '100%',
+      }}
     >
       {displayRank && rank && (
         <Typography
@@ -47,7 +52,7 @@ export default function MediaCard({
             fontSize: { xs: '3rem', sm: '4rem', md: '5rem' }, // کمی کوچکتر برای تطابق بهتر
             WebkitTextStroke: `1.5px ${rank <= 3 ? '#E50914' : 'grey.700'}`,
             transform: 'translateX(20%)',
-            mr: '-15px', // تنظیم دقیق‌تر
+            // mr: '-15px', // تنظیم دقیق‌تر
           }}
         >
           {rank}

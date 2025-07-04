@@ -312,6 +312,11 @@ export const createMovieService = async (inputData, userId) => {
         tmdbId: parsedTmdbId,
         title: inputData.title || tmdbDetails.title || 'بدون عنوان',
         originalTitle: tmdbDetails.original_title,
+        countryOfOrigin:
+          tmdbDetails.production_countries &&
+          tmdbDetails.production_countries.length > 0
+            ? tmdbDetails.production_countries.map((c) => c.name).join(', ') // ذخیره نام کشورها با کاما
+            : null,
         tagline: tmdbDetails.tagline,
         description: inputData.description || tmdbDetails.overview,
         releaseDate: tmdbDetails.release_date
