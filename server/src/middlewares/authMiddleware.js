@@ -20,7 +20,7 @@ export const protect = async (req, res, next) => {
     // 2. if no Exists Token
     if (!token) {
       return next(
-        new AppError("401", "کاربر احراز هویت نشده است لطفا وارد شوید.")
+        new AppError("کاربر احراز هویت نشده است لطفا وارد شوید.", 401)
       );
     }
     console.log("Attempting to verify token...");
@@ -32,7 +32,7 @@ export const protect = async (req, res, next) => {
         "Decoded payload invalid or missing userId, creating 401 error..."
       );
       // return next(new Error(401,'Invalid token'))
-      return next(AppError("401", "توکن نامعتبر یا منقضی شده است."));
+      return next(new AppError("توکن نامعتبر یا منقضی شده است.", 401));
     }
     console.log(
       `Token verified. User ID: ${decodedPayload.userId}. Finding user...`
@@ -70,19 +70,19 @@ export const protect = async (req, res, next) => {
         path: "/",
       });
       return next(
-        AppError("401", "کاربری که این توکن به آن تعلق دارد دیگر وجود ندارد.")
+        new AppError("کاربری که این توکن به آن تعلق دارد دیگر وجود ندارد.", 401)
       );
     }
     // 7. if user not found, return 403 Unauthorized
     if (!currentUser.isActivated) {
-      return next(AppError(403, "Uحساب کاربری شما فعال نشده است."));
+      return next(new AppError("حساب کاربری شما فعال نشده است.", 403));
     }
     // 8. if user is blocked, return 403 Unauthorized
     if (currentUser.isBlocked) {
       const blockMessage = currentUser.blockReason
         ? `حساب کاربری بلاک شده است. دلیل: ${currentUser.blockReason}`
         : `حساب کاربری بلاک شده است.`;
-      return next(AppError(403, blockMessage));
+      return next(new AppError(blockMessage, 403));
     }
 
     // 9. Attach user to request object
@@ -98,13 +98,13 @@ export const protect = async (req, res, next) => {
     );
 
     if (error instanceof jwt.JsonWebTokenError) {
-      return next(AppError("401", "توکن ارائه شده معتبر نیست."));
+      return next(new AppError("توکن ارائه شده معتبر نیست.", 401));
     }
     if (error instanceof jwt.TokenExpiredError) {
       console.log("Handling TokenExpiredError...");
 
       return next(
-        AppError("401", "نشست شما منقضی شده است. لطفاً دوباره وارد شوید.")
+        new AppError("نشست شما منقضی شده است. لطفاً دوباره وارد شوید.", 401)
       );
     }
     // ارسال به error handler عمومی برای خطاهای دیگر
@@ -118,7 +118,9 @@ export const protect = async (req, res, next) => {
 export const restrictTo = (...roles) => {
   return (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
-      return next(AppError("403", "شما اجازه دسترسی به این عملیات را ندارید."));
+      return next(
+        new AppError("شما اجازه دسترسی به این عملیات را ندارید.", 403)
+      );
     }
 
     next();

@@ -46,6 +46,9 @@ async function _SendNewActivationCode(user) {
       data: {
         activationToken: activationCode,
         activationTokenExpires: activationCodeExpires,
+        // A freshly issued code starts with a clean failed-attempts slate,
+        // matching the reset on successful activation below.
+        activationFailedAttempts: 0,
       },
     });
     // 4. Send Email with Activation Code
@@ -247,12 +250,10 @@ export async function activateUserAccount({ email, code }) {
   );
   console.log('activation token : ', user.activationToken);
 
-  // 4. check activationCode is valid & user input code is matched
-  if (!user.activationToken || user.activationToken !== code) {
-    throw new Error(
-      'کد فعالسازی نامعتبر است. لطفا در ورود کد فعالسازی دقت کنید'
-    );
-  }
+  // 4. A mismatched code is handled by the failed-attempts block below
+  //    (step 6): it counts the attempt and deletes the account once
+  //    MAX_ACTIVATION_ATTEMPTS is exceeded. Do NOT throw here — throwing
+  //    here is exactly what made the counting block unreachable (S2).
   // 5. check activation code is Expired
   const now = new Date();
   const isExpired =
@@ -262,7 +263,7 @@ export async function activateUserAccount({ email, code }) {
       'کد فعالسازی شما منقضی شده است لطافا برای دریافت کد جدید مجددا وارد شوید!'
     );
   }
-  // const isCodeValid = user.activationToken === code;
+  // 6. Count the failed attempt; delete the account past the limit
   if (!isCodeValid) {
     const newAttemptCount = user.activationFailedAttempts + 1;
     if (newAttemptCount > MAX_ACTIVATION_ATTEMPTS) {
@@ -271,12 +272,6 @@ export async function activateUserAccount({ email, code }) {
         console.log(
           `User ${email} deleted due to too many failed activation attempts.`
         );
-        const deleteError = new Error(
-          'حساب کاربری به دلیل تلاش‌های ناموفق متعدد حذف شد. لطفاً دوباره ثبت نام کنید.'
-        );
-        deleteError.statusCode = 410;
-        deleteError.status = 'error';
-        throw deleteError;
       } catch (deleteDbError) {
         console.error(
           `Failed to delete user ${email} after failed attempts:`,
@@ -284,6 +279,15 @@ export async function activateUserAccount({ email, code }) {
         );
         throw new Error('خطای داخلی سرور هنگام حذف حساب کاربری.');
       }
+      // The 410 error must be thrown OUTSIDE the try/catch above: throwing
+      // it inside made the catch swallow it and replace it with a generic
+      // 500, so the client never saw the real reason.
+      const deleteError = new Error(
+        'حساب کاربری به دلیل تلاش‌های ناموفق متعدد حذف شد. لطفاً دوباره ثبت نام کنید.'
+      );
+      deleteError.statusCode = 410;
+      deleteError.status = 'error';
+      throw deleteError;
     } else {
       // افزایش شمارنده تلاش ناموفق
       try {
@@ -304,7 +308,7 @@ export async function activateUserAccount({ email, code }) {
     // --- پایان منطق شمارش و حذف ---
   }
 
-  // 6. If passed all conditions active account
+  // 7. If passed all conditions active account
   try {
     await prisma.user.update({
       where: { id: user.id },
