@@ -1,12 +1,13 @@
 import prisma from '../../config/db.js';
 import { MovieStatus, SeriesStatus } from '@prisma/client';
 import AppError from '../../utils/AppError.js';
+import { parsePagination } from '../../utils/pagination.js';
 /**
  * Convert Movie/Episode to MediaItem of client side
  * @param {*} item
  * @param {*} type
  */
-const mapToMediaItem = (item, type) => {
+export const mapToMediaItem = (item, type) => {
   if (!item) return null;
   const description = item.description || item.overview || '';
   const baseData = {
@@ -142,13 +143,14 @@ export const getHeroSliderItemsService = async () => {
 export const getTrendingMoviesService = async (limit = 10) => {
   console.log('[ContentService] Fetching trending movies...');
   try {
+    const { take } = parsePagination({ limit }, { defaultLimit: 10 });
     const movies = await prisma.movie.findMany({
       where: {
         status: { in: [MovieStatus.PUBLISHED, MovieStatus.ARCHIVED] },
         posterPath: { not: null },
       },
       orderBy: { popularity: 'desc' }, // or any other criteria for "trending"
-      take: limit,
+      take,
       select: {
         /* ... fields needed for MediaItem ... */ id: true,
         title: true,
@@ -174,13 +176,14 @@ export const getTrendingMoviesService = async (limit = 10) => {
 export const getRecommendedShowsService = async (limit = 10) => {
   console.log('[ContentService] Fetching recommended shows...');
   try {
+    const { take } = parsePagination({ limit }, { defaultLimit: 10 });
     const series = await prisma.series.findMany({
       where: {
         status: { in: [SeriesStatus.PUBLISHED, SeriesStatus.ENDED] },
         posterPath: { not: null },
       },
       orderBy: { popularity: 'desc' }, // یا هر معیار دیگری برای "پیشنهادی"
-      take: limit,
+      take,
       select: {
         /* ... فیلدهای لازم برای MediaItem ... */ id: true,
         title: true,
@@ -244,6 +247,7 @@ export const getFeaturedItemService = async () => {
 export const getTop10MoviesService = async (limit = 10) => {
   console.log('[ContentService] Fetching top 10 movies...');
   try {
+    const { take } = parsePagination({ limit }, { defaultLimit: 10 });
     const movies = await prisma.movie.findMany({
       where: {
         status: { in: [MovieStatus.PUBLISHED, MovieStatus.ARCHIVED] },
@@ -255,7 +259,7 @@ export const getTop10MoviesService = async (limit = 10) => {
         { popularity: 'desc' }, // سپس محبوبیت
         { releaseDate: 'desc' },
       ],
-      take: limit,
+      take,
       select: {
         // فیلدهای لازم برای MediaItem + rank (که اینجا خودمان تولید می‌کنیم)
         id: true,
@@ -291,6 +295,7 @@ export const getTop10SeriesService = async (limit = 10) => {
     '-----------[ContentService] Fetching top 10 series... ---------------'
   );
   try {
+    const { take } = parsePagination({ limit }, { defaultLimit: 10 });
     const series = await prisma.series.findMany({
       where: {
         status: {
@@ -308,7 +313,7 @@ export const getTop10SeriesService = async (limit = 10) => {
         { popularity: 'desc' },
         { firstAirDate: 'desc' },
       ],
-      take: limit,
+      take,
       select: {
         // فیلدهای لازم برای MediaItem + rank
         id: true,
@@ -346,6 +351,8 @@ export const getTop10SeriesService = async (limit = 10) => {
  */
 export const getUpcomingSeriesService = async (options = {}) => {
   const { limit = 20, page = 1 } = options;
+  // B10: sanitize pagination (negative page used to produce negative skip)
+  const { take, skip } = parsePagination({ page, limit }, { defaultLimit: 20 });
   console.log('[ContentService] Fetching upcoming series...');
   try {
     const series = await prisma.series.findMany({
@@ -355,8 +362,8 @@ export const getUpcomingSeriesService = async (options = {}) => {
         firstAirDate: { not: null },
       },
       orderBy: [{ firstAirDate: 'asc' }, { popularity: 'desc' }],
-      take: parseInt(limit, 10),
-      skip: (parseInt(page, 10) - 1) * parseInt(limit, 10),
+      take,
+      skip,
       select: {
         id: true,
         title: true,
@@ -387,6 +394,8 @@ export const getUpcomingSeriesService = async (options = {}) => {
  */
 export const getUpcomingMoviesService = async (options = {}) => {
   const { limit = 20, page = 1 } = options;
+  // B10: sanitize pagination (negative page used to produce negative skip)
+  const { take, skip } = parsePagination({ page, limit }, { defaultLimit: 20 });
   console.log('[ContentService] Fetching upcoming movies...');
   try {
     const movies = await prisma.movie.findMany({
@@ -396,8 +405,8 @@ export const getUpcomingMoviesService = async (options = {}) => {
         releaseDate: { not: null },
       },
       orderBy: [{ releaseDate: 'asc' }, { popularity: 'desc' }],
-      take: parseInt(limit, 10),
-      skip: (parseInt(page, 10) - 1) * parseInt(limit, 10),
+      take,
+      skip,
       select: {
         id: true,
         title: true,

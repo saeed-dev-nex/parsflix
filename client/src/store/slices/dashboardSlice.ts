@@ -1,3 +1,4 @@
+import type { ApiError } from '@/lib/apiHelper';
 import { apiGet } from '@/lib/apiHelper';
 import {
   AuthError,
@@ -36,16 +37,16 @@ export const fetchDashboardStats = createAsyncThunk<DashboardStats>(
   async (_, { rejectWithValue }) => {
     try {
       const responseData = await apiGet('/admin/stats');
-      console.log('🚀 ~ fetchDashboardStats ~ responseData:', responseData);
 
       if (responseData.status === 'success' && responseData?.data?.stats) {
         return responseData.data.stats as DashboardStats;
       } else {
         throw new Error(responseData.message || 'ساختار پاسخ نامعتبر است');
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی آمار داشبورد',
+        message: apiError.message || 'خطا در واکشی آمار داشبورد',
       } as AuthError);
     }
   }
@@ -54,10 +55,8 @@ export const fetchRecentActivities = createAsyncThunk<RecentActivitiesResponse>(
   'dashboard/fetchActivities',
   async (_, { rejectWithValue }) => {
     try {
-      console.log('🚀 ~ fetchRecentActivities ~ called');
 
       const responseData = await apiGet('/admin/recent-activities');
-      console.log('🚀 ~ fetchRecentActivities ~ responseData:', responseData);
       if (responseData?.status === 'success' && responseData?.data) {
         // اطمینان از وجود آرایه‌ها حتی اگر خالی باشند
         return {
@@ -70,9 +69,10 @@ export const fetchRecentActivities = createAsyncThunk<RecentActivitiesResponse>(
           responseData?.message || 'ساختار پاسخ فعالیت‌های اخیر نامعتبر است'
         );
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی فعالیت‌های اخیر',
+        message: apiError.message || 'خطا در واکشی فعالیت‌های اخیر',
       } as AuthError);
     }
   }

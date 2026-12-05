@@ -25,10 +25,12 @@ export const sendEmail = async (to, subject, html) => {
       'Email configuration is missing. Please check your environment variables.'
     );
     if (process.env.NODE_ENV !== 'production') {
+      // S3: the simulation used to print the full HTML body — which for
+      // activation emails contains the plaintext OTP. Log only metadata.
       console.log('---------- EMAIL SIMULATION ----------');
       console.log(`To: ${to}`);
       console.log(`Subject: ${subject}`);
-      console.log(`HTML Body: ${html}`);
+      console.log('(body withheld — it may contain secrets such as OTP codes)');
       console.log('---------- END EMAIL SIMULATION ----------');
       return;
     } else {

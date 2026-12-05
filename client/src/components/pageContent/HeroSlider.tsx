@@ -17,9 +17,9 @@ interface HeroSliderProps {
   isLoading: boolean;
 }
 
-export default function HeroSlider({ items, isLoading }: HeroSliderProps) {
+export default function HeroSlider({ items }: HeroSliderProps) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [thumbsSwiper, setThumbsSwiper] = useState<any>(null);
+  const [thumbsSwiper, setThumbsSwiper] = useState<SwiperType | null>(null);
   const mainSwiperRef = useRef<SwiperType | null>(null);
 
   // تابع برای تغییر اسلاید با کلیک روی تصویر بندانگشتی

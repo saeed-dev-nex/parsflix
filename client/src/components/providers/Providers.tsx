@@ -11,7 +11,6 @@ import AuthInitializer from "../AuthInitializer";
 import RootLayoutClientWrapper from "../RootLayoutClientWrapper";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDateFnsJalali } from "@mui/x-date-pickers/AdapterDateFnsJalali";
-import { faIR } from "date-fns/locale/fa-IR";
 import { prefixer } from "stylis";
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -21,7 +20,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   });
   // اجرای اولیه برای بررسی وضعیت کاربر هنگام بارگذاری برنامه
   useEffect(() => {
-    // @ts-ignore // ممکن است dispatch نیاز به تایپ AppDispatch داشته باشد
     store.dispatch(checkAuthStatus());
   }, []);
 
@@ -34,7 +32,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         <Provider store={store}>
           <AuthInitializer>
             <ThemeRegistry>
-              {/* @ts-ignore */}
               <RootLayoutClientWrapper>{children}</RootLayoutClientWrapper>
             </ThemeRegistry>
           </AuthInitializer>

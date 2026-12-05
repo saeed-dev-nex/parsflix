@@ -8,7 +8,7 @@ import { RootState } from "@/store/store";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useSelector } from "react-redux";
-import { Role, User } from "@/types";
+import { Role } from "@/types";
 
 interface UseAuthProtectionOptions {
   redirectTo?: string;

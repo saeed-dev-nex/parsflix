@@ -91,7 +91,7 @@ export const createSeriesController = async (req, res, next) => {
 
     const userId = req.user?.id; // ID ادمین از protect middleware
     if (!userId) {
-      throw new Error('خطای داخلی: شناسه کاربر ادمین یافت نشد.');
+      throw new AppError('خطای داخلی: شناسه کاربر ادمین یافت نشد.', 500);
     }
 
     // فراخوانی سرویس اصلی ایجاد سریال

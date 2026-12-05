@@ -1,12 +1,8 @@
 // client/src/store/slices/profileSlice.ts
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import type { ApiError } from '@/lib/apiHelper';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiPut, apiPutFormData } from '@/lib/apiHelper';
-import {
-  User,
-  AuthError,
-  UpdateMoviePayload,
-  UpdateUserProfilePayload,
-} from '@/types'; // تایپ‌های لازم
+import { User, AuthError, UpdateUserProfilePayload } from '@/types'; // تایپ‌های لازم
 import { RootState } from '../store';
 
 // --- State ---
@@ -44,10 +40,11 @@ export const updateUserProfile = createAsyncThunk<
         responseData?.message || 'خطا در ساختار پاسخ آپدیت پروفایل'
       );
     }
-  } catch (error: any) {
-    console.error('Update profile failed:', error);
+  } catch (error) {
+  const apiError = error as ApiError;
+    console.error('Update profile failed:', apiError);
     return rejectWithValue({
-      message: error.message || 'خطا در به‌روزرسانی پروفایل',
+      message: apiError.message || 'خطا در به‌روزرسانی پروفایل',
     } as AuthError);
   }
 });
@@ -74,10 +71,11 @@ export const uploadProfilePicture = createAsyncThunk<User, File>( // ورودی 
           responseData?.message || 'خطا در ساختار پاسخ آپلود عکس پروفایل'
         );
       }
-    } catch (error: any) {
-      console.error('Profile picture upload failed:', error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error('Profile picture upload failed:', apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در آپلود عکس پروفایل',
+        message: apiError.message || 'خطا در آپلود عکس پروفایل',
       } as AuthError);
     }
   }
@@ -103,7 +101,7 @@ const profileSlice = createSlice({
         state.error = null;
         state.successMessage = null;
       })
-      .addCase(updateUserProfile.fulfilled, (state, action) => {
+      .addCase(updateUserProfile.fulfilled, (state) => {
         state.isLoadingUpdate = false;
         state.successMessage = 'پروفایل با موفقیت به‌روزرسانی شد.';
       }) // فقط پیام موفقیت
@@ -118,7 +116,7 @@ const profileSlice = createSlice({
         state.error = null;
         state.successMessage = null;
       })
-      .addCase(uploadProfilePicture.fulfilled, (state, action) => {
+      .addCase(uploadProfilePicture.fulfilled, (state) => {
         state.isLoadingImageUpload = false;
         state.successMessage = 'عکس پروفایل با موفقیت آپلود شد.';
       }) // فقط پیام موفقیت

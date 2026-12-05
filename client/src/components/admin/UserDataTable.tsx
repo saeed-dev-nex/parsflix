@@ -1,8 +1,8 @@
 "use client";
 
 import React from 'react';
-import { DataGrid, GridColDef, GridPaginationModel, GridActionsCellItem, GridRenderCellParams } from '@mui/x-data-grid';
-import { Box, IconButton, Tooltip, Chip, Avatar, ChipProps } from '@mui/material';
+import { DataGrid, GridColDef, GridPaginationModel, GridActionsCellItem } from '@mui/x-data-grid';
+import { Box, Tooltip, Chip, Avatar, ChipProps } from '@mui/material';
 import BlockIcon from '@mui/icons-material/Block';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -28,7 +28,7 @@ interface UserDataTableProps {
 }
 
 // تایپ ردیف
-interface UserRow extends User {}
+type UserRow = User;
 
 export default function UserDataTable({
   users, isLoading, rowCount, paginationModel, onPaginationModelChange,
@@ -59,7 +59,7 @@ export default function UserDataTable({
     },
     {
         field: 'status', headerName: 'وضعیت', width: 150, align: 'center', headerAlign: 'center',
-        renderCell: (params: GridRenderCellParams<any, UserRow>) => {
+        renderCell: (params) => {
             const isActivated = params.row.isActivated;
             const isBlocked = params.row.isBlocked;
             if (isBlocked) {
@@ -141,11 +141,11 @@ export default function UserDataTable({
          actions.push(
              <GridActionsCellItem
                 key={`delete-${targetUserId}`}
-                icon={<Tooltip title="حذف کاربر"><DeleteIcon /></Tooltip>}
+                icon={<Tooltip title="حذف کاربر"><DeleteIcon sx={{ color: 'error.main' }} /></Tooltip>}
                 label="Delete"
                 onClick={() => onDelete(targetUserId)}
                 disabled={!canDelete || isLoading}
-                color="error"
+                color="inherit"
              />
          );
 

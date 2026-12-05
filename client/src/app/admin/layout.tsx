@@ -4,23 +4,9 @@ import { menuItems } from '@/data/adminDashboaedMenuItems';
 import { useAuthProtection } from '@/hooks/useAuthProtection';
 import { logoutUser } from '@/store/slices/authSlice';
 import { AppDispatch } from '@/store/store';
-import theme from '@/styles/theme';
 import { Role } from '@/types';
-import { Menu, Monitor, SmartDisplay } from '@mui/icons-material';
-import {
-  AppBar,
-  Avatar,
-  Box,
-  CircularProgress,
-  CssBaseline,
-  IconButton,
-  Toolbar,
-  Tooltip,
-  Typography,
-  useMediaQuery,
-  Paper,
-  Fade,
-} from '@mui/material';
+import { Menu, Monitor } from '@mui/icons-material';
+import { AppBar, Avatar, Box, CircularProgress, CssBaseline, IconButton, Toolbar, Tooltip, Typography } from '@mui/material';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -34,13 +20,11 @@ export default function AdminDashboardLayout({
   // Hooks
   const { isLoading: isAuthLoading, currentUser } = useAuthProtection({
     allowedRoles: [Role.ADMIN, Role.SUPER_ADMIN],
-    //@ts-ignore
-    fallbackRedirectTo: '/',
+    fallbackRedirect: '/',
   });
   const router = useRouter();
   const pathname = usePathname();
   const dispatch = useDispatch<AppDispatch>();
-  const isMobile = useMediaQuery(theme.breakpoints.down('lg'));
   // Local States
   const [mobileOpen, setMobileOpen] = useState(false);
   const handleDrawerToggle = () => {

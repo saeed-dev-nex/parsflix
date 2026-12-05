@@ -6,6 +6,7 @@ import {
   verifyGoogleTokenAndSignIn,
   checkEmailExistsService,
 } from '../../services/auth/authService.js';
+import AppError from '../../utils/AppError.js';
 
 function calculateMaxAge(expiresIn) {
   // 1. if no ExpiresDate Return 1 Day
@@ -35,16 +36,18 @@ const cookieOptions = {
 /*              User Register Controller              */
 /* ************************************************** */
 export async function signupController(req, res, next) {
-  const { user, token } = await signupUser(req.body);
-  res.cookie('authToken', token, cookieOptions);
-
-  res.status(201).json({
-    status: 'success',
-    message:
-      'ثبت نام با موفقیت انجام شد. لطفا ایمیل خود را برای فعال سازی بررسی کنید.', // پیام برای فعال سازی
-    data: { user },
-  });
+  // B20: the try/catch used to sit AFTER the await and the response, so it
+  // could never catch anything. The whole handler is wrapped now.
   try {
+    // S7: signup no longer sets a session cookie — the account must be
+    // activated first, then the user logs in.
+    const { user } = await signupUser(req.body);
+    res.status(201).json({
+      status: 'success',
+      message:
+        'ثبت نام با موفقیت انجام شد. لطفا ایمیل خود را برای فعال سازی بررسی کنید.', // پیام برای فعال سازی
+      data: { user },
+    });
   } catch (error) {
     next(error);
   }
@@ -60,7 +63,6 @@ export async function loginController(req, res, next) {
     const { user, token } = await loginUser(req.body);
     // 2. set Response Cookie
     res.cookie('authToken', token, cookieOptions);
-    3;
     res.status(200).json({
       status: 'success',
       message: 'ورود با موفقیت انجام شد',
@@ -102,7 +104,7 @@ export async function activateAccountController(req, res, next) {
   try {
     // Assume authentication middleware (which we will build later) has placed the user in req.user
     const { email, code } = req.body;
-    console.log('active ======> ', email, code);
+    // Never log the submitted activation code (S3).
 
     await activateUserAccount({ email, code });
     res.status(200).json({
@@ -125,12 +127,8 @@ export async function getMeController(req, res, next) {
     // This extra check is usually not necessary because protect Middleware has already done it,
     // but it can remain for extra safety.
     if (!user) {
-      const error = new Error('خطای غیرمنتظره: اطلاعات کاربر یافت نشد.');
-      error.statusCode = 401; // or another appropriate status code
-      error.status = 'error';
-      return next(error);
+      return next(new AppError('خطای غیرمنتظره: اطلاعات کاربر یافت نشد.', 401));
     }
-    console.log(user);
 
     // Return only necessary and secure user information
     // No need to select again since protect middleware already did it
@@ -159,7 +157,9 @@ export async function getMeController(req, res, next) {
 /****************************************************/
 /*          Resend Activation Controller            */
 /****************************************************/
-async function resendActivationController(req, res, next) {
+// B7: this controller existed but was never exported or registered in
+// authRoutes, so the client's resend request always 404'd.
+export async function resendActivationController(req, res, next) {
   try {
     const { email } = req.body;
     const message = await resendActivationCodeService(email);
@@ -180,21 +180,20 @@ export async function googleSignInController(req, res, next) {
     const { idToken } = req.body; // دریافت توکن از کلاینت
 
     if (!idToken) {
-      // throw new BadRequestError('توکن گوگل ارائه نشده است.');
-      const error = new Error('توکن گوگل ارائه نشده است.');
-      error.statusCode = 400;
-      return next(error);
+      return next(new AppError('توکن گوگل ارائه نشده است.', 400));
     }
 
     // فراخوانی سرویس برای اعتبارسنجی توکن و ورود/ثبت‌نام کاربر
     const { user, token } = await verifyGoogleTokenAndSignIn(idToken);
 
-    // تنظیم کوکی http-only برای JWT
+    // تنظیم کوکی http-only برای JWT — S7: maxAge از همان تنظیمات مشترک
+    // گرفته می‌شود (قبلاً ۳۰ روز به‌صورت hardcode جدا از انقضای واقعی
+    // توکن تنظیم شده بود)
     const cookieOptions = {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax', // Lax ممکن است برای ریدایرکت‌ها بهتر باشد
-      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 روز
+      maxAge: calculateMaxAge(process.env.JWT_EXPIRES_IN),
       path: '/',
     };
     res.cookie('authToken', token, cookieOptions);
@@ -228,7 +227,6 @@ export async function googleSignInController(req, res, next) {
  * کنترلر برای بررسی وجود ایمیل
  */
 export async function checkEmailController(req, res, next) {
-  console.log('--- Entered checkEmailController ---');
   try {
     const { email } = req.body; // ایمیل از بدنه درخواست خوانده می‌شود
     if (!email) {

@@ -3,27 +3,12 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  Box,
-  Typography,
-  Button,
-  CircularProgress,
-  Alert,
-  Snackbar,
-  Paper,
-  TextField,
-  Select,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Grid,
-  SelectChangeEvent,
-} from '@mui/material';
+import { Box, Typography, Button, Alert, Snackbar, Paper, TextField, Select, MenuItem, FormControl, InputLabel, Grid, SelectChangeEvent } from '@mui/material';
 import { GridPaginationModel } from '@mui/x-data-grid';
-import AddIcon from '@mui/icons-material/Add'; // برای دکمه افزودن کاربر جدید (آینده)
+ // برای دکمه افزودن کاربر جدید (آینده)
 import FilterListIcon from '@mui/icons-material/FilterList';
 
-import { AppDispatch, RootState } from '@/store/store';
+import { AppDispatch } from '@/store/store';
 import {
   fetchAdminUsers, // <-- Thunk واکشی کاربران
   selectAdminUserList,
@@ -37,7 +22,9 @@ import { selectCurrentUser } from '@/store/slices/authSlice';
 import UserDataTable from '@/components/admin/UserDataTable'; // <-- ایمپورت جدول کاربران
 import DeleteConfirmationDialog from '@/components/common/DeleteConfirmationDialog';
 // TODO: Import BlockUserModal, ChangeRoleModal later
-import { Role } from '@/types';
+import { Role,
+  FetchAdminUsersParams,
+} from '@/types';
 
 export default function AdminUsersPage() {
   const dispatch = useDispatch<AppDispatch>();
@@ -57,16 +44,6 @@ export default function AdminUsersPage() {
     open: boolean;
     userId: string | null;
   }>({ open: false, userId: null });
-  const [blockModalState, setBlockModalState] = useState<{
-    open: boolean;
-    userId: string | null;
-    isCurrentlyBlocked: boolean;
-  }>({ open: false, userId: null, isCurrentlyBlocked: false });
-  const [changeRoleModalState, setChangeRoleModalState] = useState<{
-    open: boolean;
-    userId: string | null;
-    currentRole: Role | null;
-  }>({ open: false, userId: null, currentRole: null });
   const [snackbar, setSnackbar] = useState<{
     open: boolean;
     message: string;
@@ -77,7 +54,10 @@ export default function AdminUsersPage() {
   // تابع واکشی با فیلتر و pagination
   const loadUsers = useCallback(
     (model: GridPaginationModel, filter: Role | 'ALL') => {
-      const params: any = { page: model.page + 1, limit: model.pageSize };
+      const params: FetchAdminUsersParams = {
+        page: model.page + 1,
+        limit: model.pageSize,
+      };
       if (filter !== 'ALL') {
         params.roleFilter = filter;
       }

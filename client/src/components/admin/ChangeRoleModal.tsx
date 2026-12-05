@@ -1,20 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  CircularProgress,
-  SelectChangeEvent,
-  Box,
-  Typography,
-} from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button, FormControl, InputLabel, Select, MenuItem, CircularProgress, SelectChangeEvent, Typography } from '@mui/material';
 import { Role, User } from '@/types';
 
 interface ChangeRoleModalProps {

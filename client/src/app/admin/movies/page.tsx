@@ -1,7 +1,7 @@
 'use client';
+import type { ApiError } from '@/lib/apiHelper';
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import MoviesDataTable from '@/components/admin/Movies/MovieDataTable';
 import { Typography, Box, Button, Alert, Snackbar } from '@mui/material';
 import {
   fetchMovies,
@@ -119,12 +119,13 @@ export default function AdminMoviesPage() {
       });
       // نیازی به رفرش دستی نیست چون reducer state را آپدیت می‌کند
       // loadMovies(paginationModel);
-    } catch (err: any) {
-      console.error('Delete failed:', err);
+    } catch (err) {
+  const apiError = err as ApiError;
+      console.error('Delete failed:', apiError);
       // نمایش پیام خطا از rejectWithValue
       setSnackbar({
         open: true,
-        message: err.message || 'خطا در حذف فیلم.',
+        message: apiError.message || 'خطا در حذف فیلم.',
         severity: 'error',
       });
     }

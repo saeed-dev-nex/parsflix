@@ -9,14 +9,14 @@ import 'swiper/css/free-mode';
 import { Box, Typography, IconButton } from '@mui/material';
 import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore';
 import NavigateNextIcon from '@mui/icons-material/NavigateNext';
-import MediaCard from '../cards/MediaCard'; // کامپوننت کارت
+import MediaCard, { MediaCardProps } from '../cards/MediaCard'; // کامپوننت کارت
 import { MediaItem } from '@/data/mockData';
 
 interface ContentCarouselProps {
   title: string;
   items: MediaItem[] | [];
   idSuffix: string; // برای یکتا کردن ID دکمه‌های ناوبری
-  itemProps?: any;
+  itemProps?: Partial<Omit<MediaCardProps, 'item'>>;
   isLoading?: boolean;
 }
 

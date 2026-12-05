@@ -25,7 +25,7 @@ const tmdbApi = axios.create({
  */
 
 export const getTmdbMovieDetails = async (tmdbId) => {
-  if (!tmdbApiKey) throw new Error('TMDB API Key not configured.');
+  if (!tmdbApiKey) throw new AppError('TMDB API Key not configured.', 500);
   try {
     console.log(`Fetching TMDB details for ID: ${tmdbId}`);
     const response = await tmdbApi.get(`/movie/${tmdbId}`, {
@@ -41,10 +41,11 @@ export const getTmdbMovieDetails = async (tmdbId) => {
       `Error fetching TMDB details for ID ${tmdbId}:`,
       error.response?.data || error.message
     );
+    if (error instanceof AppError) throw error;
     if (error.response?.status === 404) {
-      throw new Error(`فیلمی با شناسه TMDB ${tmdbId} یافت نشد.`); // یا خطای 404
+      throw new AppError(`فیلمی با شناسه TMDB ${tmdbId} یافت نشد.`, 404);
     }
-    throw new Error('خطا در دریافت اطلاعات از سرویس TMDB.'); // یا خطای 500/502
+    throw new AppError('خطا در دریافت اطلاعات از سرویس TMDB.', 502);
   }
 };
 
@@ -55,9 +56,11 @@ export const getTmdbMovieDetails = async (tmdbId) => {
  * @returns {Promise<Object>} Movie credits
  */
 export const searchTmdbMovies = async (query, page = 1) => {
-  if (!tmdbApiKey) throw new Error('TMDB API Key not configured.');
+  if (!tmdbApiKey) throw new AppError('TMDB API Key not configured.', 500);
   if (!query || query.trim() === '') {
-    AppError('عبارت جستجو نمی تواند خالی باشد!', 400);
+    // B19: this was `AppError(...)` without `new` and without `throw` —
+    // the real error disappeared behind a TypeError / silent undefined.
+    throw new AppError('عبارت جستجو نمی تواند خالی باشد!', 400);
   }
   try {
     console.log(`Searching TMDB for query: "${query}", page: ${page}`);
@@ -89,7 +92,8 @@ export const searchTmdbMovies = async (query, page = 1) => {
       `Error searching TMDB for query "${query}":`,
       error.response?.data || error.message
     );
-    AppError('خطا در جستجوی فیلم در سرویس TMDB.', 500);
+    if (error instanceof AppError) throw error;
+    throw new AppError('خطا در جستجوی فیلم در سرویس TMDB.', 502);
   }
 };
 // -------------- fetch series details --------------
@@ -100,9 +104,10 @@ export const searchTmdbMovies = async (query, page = 1) => {
  * @returns {Promise<Object>} Series details
  */
 export const searchTmdbSeries = async (query, page = 1) => {
-  if (!tmdbApiKey) throw new Error('TMDB API Key not configured.');
+  if (!tmdbApiKey) throw new AppError('TMDB API Key not configured.', 500);
   if (!query || query.trim() === '') {
-    AppError('عبارت جستجو نمی تواند خالی باشد!', 400);
+    // B19: same missing-new/missing-throw bug as searchTmdbMovies.
+    throw new AppError('عبارت جستجو نمی تواند خالی باشد!', 400);
   }
   try {
     console.log(`Searching TMDB for query: "${query}", page: ${page}`);
@@ -134,7 +139,8 @@ export const searchTmdbSeries = async (query, page = 1) => {
       `Error searching TMDB for query "${query}":`,
       error.response?.data || error.message
     );
-    AppError('خطا در جستجوی سریال در سرویس TMDB.', 500);
+    if (error instanceof AppError) throw error;
+    throw new AppError('خطا در جستجوی سریال در سرویس TMDB.', 502);
   }
 };
 

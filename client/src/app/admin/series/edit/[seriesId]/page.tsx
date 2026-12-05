@@ -1,38 +1,17 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation'; // useParams برای گرفتن ID از URL
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation'; // useParams برای گرفتن ID از URL
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  Box,
-  Typography,
-  CircularProgress,
-  Alert,
-  Paper,
-  Grid,
-  Button,
-  Divider,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
-  Avatar,
-  List,
-  ListItem,
-  ListItemText,
-  ListItemAvatar,
-  IconButton,
-  Tooltip,
-  Chip,
-  Snackbar,
-} from '@mui/material';
+import { Box, Typography, CircularProgress, Alert, Paper, Grid, Accordion, AccordionSummary, AccordionDetails, Avatar, List, ListItem, ListItemText, ListItemAvatar, IconButton, Tooltip, Chip, Snackbar } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import EditIcon from '@mui/icons-material/Edit';
 import TvIcon from '@mui/icons-material/Tv';
-import AddIcon from '@mui/icons-material/Add'; // برای افزودن قسمت جدید؟
+ // برای افزودن قسمت جدید؟
 import ImageIcon from '@mui/icons-material/Image';
 import TheatersIcon from '@mui/icons-material/Theaters'; // آیکن اپیزود
 import { useAuthProtection } from '@/hooks/useAuthProtection';
-import { AppDispatch, RootState } from '@/store/store';
+import { AppDispatch } from '@/store/store';
 import {
   fetchSeriesById,
   selectSelectedSeriesDetail,
@@ -43,41 +22,15 @@ import {
   selectSeriesIsProcessing,
 } from '@/store/slices/seriesSlice';
 import { Episode, Role, Season } from '@/types';
-import {
-  clearSeasonError,
-  clearSeasonSuccessMessage,
-  selectSeasonError,
-  selectSeasonIsLoadingPosterUpload,
-  selectSeasonIsLoadingUpdate,
-  selectSeasonSuccessMessage,
-} from '@/store/slices/seasonSlice';
+import { clearSeasonError, clearSeasonSuccessMessage, selectSeasonError, selectSeasonSuccessMessage } from '@/store/slices/seasonSlice';
 import EditSeasonModal from '@/components/admin/series/EditSeasonModal';
-import EditSeriesModal from '@/components/admin/series/EditSeriesModal';
 import EditEpisodeModal from '@/components/admin/series/EditEpisodeModal';
 // TODO: Import EditSeasonModal, EditEpisodeModal later
-interface EditSeasonModalProps {
-  open: boolean;
-  seasonData: Season | null; // داده‌های فصل فعلی
-  onClose: () => void;
-  onSuccess: () => void; // برای بستن مودال و نمایش پیام در والد
-}
-
-interface SeasonFormData {
-  name: string;
-  overview: string;
-  airDate: Date | null;
-}
-const initialFormData: SeasonFormData = {
-  name: '',
-  overview: '',
-  airDate: null,
-};
 export default function EditSeriesDetailsPage() {
   useAuthProtection({ allowedRoles: [Role.ADMIN, Role.SUPER_ADMIN] });
 
   const dispatch = useDispatch<AppDispatch>();
   const params = useParams();
-  const router = useRouter(); // برای بازگشت احتمالی
 
   const seriesId = params.seriesId as string; // گرفتن ID از URL
 
@@ -85,20 +38,13 @@ export default function EditSeriesDetailsPage() {
   const seriesDetails = useSelector(selectSelectedSeriesDetail);
   const isProcessing = useSelector(selectSeriesIsProcessing);
   const isLoading = useSelector(selectSeriesIsLoading);
-  const isLoadingUpdate = useSelector(selectSeasonIsLoadingUpdate);
-  const isLoadingPosterUpload = useSelector(selectSeasonIsLoadingPosterUpload);
 
-  const successMessage = useSelector(selectSeasonSuccessMessage);
   const seriesError = useSelector(selectSeriesError); // خطای مربوط به واکشی/آپدیت سریال
   const seasonError = useSelector(selectSeasonError);
   const seasonSuccessMessage = useSelector(selectSeasonSuccessMessage);
 
-  const [formData, setFormData] = useState<SeasonFormData>(initialFormData);
-  const [posterPreview, setPosterPreview] = useState<string | null>(null);
-  const posterInputRef = useRef<HTMLInputElement>(null);
-  const [isDirty, setIsDirty] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [selectedSeason, setSelectedSeason] = useState<Season | null>(null);
+  const [open] = useState(false);
+  const [selectedSeason] = useState<Season | null>(null);
   const [expandedSeason, setExpandedSeason] = useState<string | false>(false);
   const [editSeasonModalState, setEditSeasonModalState] = useState<{
     open: boolean;

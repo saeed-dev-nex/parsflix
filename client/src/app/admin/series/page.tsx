@@ -25,7 +25,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { GridPaginationModel } from '@mui/x-data-grid';
 
-import { AppDispatch, RootState } from '@/store/store';
+import { AppDispatch } from '@/store/store';
 import {
   fetchSeries, // <-- Thunk سریال
   selectAllAdminSeries,

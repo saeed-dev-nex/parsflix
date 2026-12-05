@@ -18,7 +18,7 @@ import {
   useTheme,
   useMediaQuery,
 } from "@mui/material";
-import { styled, alpha } from "@mui/material/styles";
+import { styled } from "@mui/material/styles";
 import {
   Visibility,
   VisibilityOff,
@@ -38,14 +38,15 @@ import {
   selectActivationMessage, // سلکتور جدید
   clearAuthError,
   clearActivationMessage,
+  setAuthError,
   signInWithGoogle, // اکشن‌های جدید
 } from "../../../store/slices/authSlice";
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { getFirebaseAuth } from "@/lib/firebase";
 import { useRedirectIfAuthenticated } from "@/hooks/useRedirectIfAuthenticated";
 
 // --- کامپوننت های استایل شده ---
-const Logo = styled(Typography)(({ theme }) => ({
+const Logo = styled(Typography)(() => ({
   fontWeight: 900,
   fontSize: "2.5rem",
   letterSpacing: "-1px",
@@ -62,7 +63,7 @@ const Logo = styled(Typography)(({ theme }) => ({
   },
 }));
 
-const StyledTextField = styled(TextField)(({ theme }) => ({
+const StyledTextField = styled(TextField)(() => ({
   "& .MuiOutlinedInput-root": {
     backgroundColor: "rgba(51, 51, 51, 0.8)",
     backdropFilter: "blur(10px)",
@@ -96,7 +97,7 @@ const StyledTextField = styled(TextField)(({ theme }) => ({
   marginBottom: "1.5rem",
 }));
 
-const SignupButton = styled(Button)(({ theme }) => ({
+const SignupButton = styled(Button)(() => ({
   backgroundColor: "#e50914",
   color: "#fff",
   height: "60px",
@@ -120,7 +121,7 @@ const SignupButton = styled(Button)(({ theme }) => ({
   },
 }));
 
-const GoogleButton = styled(Button)(({ theme }) => ({
+const GoogleButton = styled(Button)(() => ({
   backgroundColor: "rgba(255, 255, 255, 0.1)",
   color: "#fff",
   height: "60px",
@@ -137,7 +138,7 @@ const GoogleButton = styled(Button)(({ theme }) => ({
   },
 }));
 
-const StyledDivider = styled(Divider)(({ theme }) => ({
+const StyledDivider = styled(Divider)(() => ({
   "&::before, &::after": {
     borderColor: "rgba(255, 255, 255, 0.2)",
   },
@@ -145,7 +146,7 @@ const StyledDivider = styled(Divider)(({ theme }) => ({
   margin: "2rem 0",
 }));
 
-const FormLink = styled(Link)(({ theme }) => ({
+const FormLink = styled(Link)(() => ({
   color: "#fff",
   textDecoration: "none",
   position: "relative",
@@ -168,7 +169,7 @@ const FormLink = styled(Link)(({ theme }) => ({
   },
 }));
 
-const FeatureItem = styled(Box)(({ theme }) => ({
+const FeatureItem = styled(Box)(() => ({
   display: "flex",
   alignItems: "center",
   marginBottom: "8px",
@@ -287,6 +288,13 @@ export default function SignupPage() {
   // ------------------------- Google Sign-In -------------------------
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
+    // S10: Firebase may be unconfigured — getFirebaseAuth() returns null
+    // instead of crashing the page at import time.
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      dispatch(setAuthError({ message: 'ورود با گوگل در حال حاضر در دسترس نیست.' }));
+      return;
+    }
     try {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;

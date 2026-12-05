@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Box, Container, Typography } from '@mui/material';
+import { Box, Container } from '@mui/material';
 
 import HeroSlider from '../../pageContent/HeroSlider';
 import ContentCarousel from '@/components/pageContent/ContentCarousel';
 import FeaturedContentSection from '@/components/pageContent/FeaturedContentSection';
-import { AuthError, MediaItem } from '@/types';
+import { MediaItem } from '@/types';
 // import ContentCarousel from '@/components/pageContent/ContentCarousel'; // برای مراحل بعدی
 
 interface LoggedInHomePageProps {
@@ -39,14 +39,8 @@ export default function LoggedInHomePage({
   top10Series,
   isLoadingTopMovies,
   isLoadingTopSeries,
-  isLoadingTrendingMovies,
-  isLoadingRecommendedShows,
-  isLoadingFeatured,
   upcomingMovies,
-  isLoadingUpcomingMovies,
   upcomingSeries,
-  isLoadingUpcomingSeries,
-  homepageError,
 }: LoggedInHomePageProps) {
   // const featuredItem = mockHeroData[1] || mockTrendingMovies[0];
   return (

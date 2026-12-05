@@ -14,6 +14,7 @@ import {
   Theme,
 } from '@mui/material';
 import { Swiper, SwiperSlide } from 'swiper/react';
+import type { Swiper as SwiperType } from 'swiper';
 import {
   Navigation,
   Autoplay,
@@ -232,12 +233,6 @@ const TopTenBadge = styled(Box)(({ theme }) => ({
 
 // --- بقیه کامپوننت و منطق ---
 
-// تابع ساخت URL تصویر - بدون تغییر
-const imageGenerate = (id: number, width: number, height: number): string => {
-  // TODO: آدرس دهی تصاویر خودتان
-  return `https://via.assets.so/movie.png?id=${id}&q=95&w=${width}&h=${height}&fit=fill`;
-};
-
 // استایل های Swiper با استفاده از Theme و alpha
 const swiperStyles = (theme: Theme) => ({
   // تبدیل به تابع برای دسترسی به theme
@@ -286,8 +281,8 @@ const TrendingSection: React.FC<TrendingSectionProps> = ({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isTablet = useMediaQuery('(max-width: 1024px)'); // این breakpoint ممکن است نیاز به تعریف در تم داشته باشد
-  const [activeIndex, setActiveIndex] = useState(0);
-  const swiperRef = useRef<any>(null);
+  const [, setActiveIndex] = useState(0);
+  const swiperRef = useRef<SwiperType | null>(null);
 
   return (
     <Box
@@ -358,7 +353,7 @@ const TrendingSection: React.FC<TrendingSectionProps> = ({
             autoplay={{ delay: 5000, disableOnInteraction: false }}
             navigation={true} // فعال کردن دکمه های پیش فرض Navigation
             onSwiper={(swiper) => {
-              /* @ts-ignore */ swiperRef.current = swiper;
+              swiperRef.current = swiper;
             }}
             onSlideChange={(swiper) => {
               setActiveIndex(swiper.realIndex);

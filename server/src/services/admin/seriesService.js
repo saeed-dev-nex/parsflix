@@ -3,6 +3,7 @@ import { Role, CreditType, SeriesStatus } from '@prisma/client'; // تمام Enu
 import { getTmdbSeriesDetails, getTmdbSeasonDetails } from './tmdbService.js'; // سرویس‌های TMDB
 import { uploadImageFromUrl } from '../common/cloudinaryService.js'; // سرویس آپلود عکس
 import AppError from '../../utils/AppError.js'; // کلاس خطای سفارشی // تایپ کلودیناری (اختیاری، می‌توان any گذاشت)
+import { parsePagination } from '../../utils/pagination.js';
 import streamifier from 'streamifier'; // برای آپلود بافر عکس پروفایل عوامل (اگر لازم شد)
 import cloudinary from '../../config/cloudinary.js';
 
@@ -27,9 +28,12 @@ export const getAllSeriesService = async (
     { page, limit, sortBy, sortOrder }
   );
   try {
-    const skip = (page - 1) * limit;
-    const take = parseInt(limit, 10);
-    if (isNaN(take) || take <= 0) throw new Error('مقدار limit نامعتبر است.');
+    // B10: sanitized/clamped pagination (see utils/pagination.js).
+    const {
+      page: safePage,
+      limit: take,
+      skip,
+    } = parsePagination({ page, limit }, { defaultLimit: 10 });
 
     // فیلدهای مجاز مرتب‌سازی برای سریال
     const allowedSortFields = [
@@ -100,7 +104,7 @@ export const getAllSeriesService = async (
       series, // نام پراپرتی series است
       totalSeries,
       totalPages,
-      currentPage: parseInt(page, 10),
+      currentPage: safePage,
       limit: take,
     };
   } catch (error) {
@@ -241,6 +245,9 @@ export const createSeriesService = async (inputData, userId) => {
     }
   } catch (error) {
     console.error('[Create Series] DB error checking existing series:', error);
+    // B9: the 409 AppError thrown just above used to be swallowed by this
+    // very catch and replaced with a 500.
+    if (error instanceof AppError) throw error;
     throw new AppError('خطا در بررسی وجود سریال.', 500);
   }
 

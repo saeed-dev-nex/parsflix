@@ -1,6 +1,7 @@
 "use client";
 
 import React, {
+  Suspense,
   useEffect,
   useState,
   useRef,
@@ -25,9 +26,9 @@ import {
   InputBase, // Added InputBase for custom input
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
-import { MailOutline, VpnKeyOutlined } from "@mui/icons-material";
+import { VpnKeyOutlined } from "@mui/icons-material";
 import { useDispatch, useSelector } from "react-redux";
-import { AppDispatch, RootState } from "@/store/store";
+import { AppDispatch } from "@/store/store";
 
 // ایمپورت موارد لازم از authSlice
 import {
@@ -42,23 +43,6 @@ import {
 import { useRedirectIfAuthenticated } from "@/hooks/useRedirectIfAuthenticated";
 
 // --- استایل‌ها (استفاده مجدد یا اقتباس از صفحات دیگر) ---
-const Logo = styled(Typography)(({ theme }) => ({
-  fontWeight: 900,
-  fontSize: "2.5rem",
-  letterSpacing: "-1px",
-  background: `linear-gradient(90deg, #e50914, #ff5f6d)`,
-  WebkitBackgroundClip: "text",
-  WebkitTextFillColor: "transparent",
-  marginBottom: "2rem",
-  width: "100%",
-  textAlign: "center",
-  textShadow: "0 2px 10px rgba(229, 9, 20, 0.3)",
-  transition: "transform 0.3s ease",
-  "&:hover": {
-    transform: "scale(1.05)",
-  },
-}));
-
 const StyledPaper = styled(Paper)(({ theme }) => ({
   padding: theme.spacing(4, 5),
   backgroundColor: "rgba(0, 0, 0, 0.8)", // Slightly darker background
@@ -151,7 +135,7 @@ const ActivateButton = styled(Button)(({ theme }) => ({
   },
 }));
 
-const FormLink = styled(Link)(({ theme }) => ({
+const FormLink = styled(Link)(() => ({
   color: "#b3b3b3", // Lighter grey
   textDecoration: "none",
   position: "relative",
@@ -182,7 +166,7 @@ const ResendButton = styled(Button)(({ theme }) => ({
 
 const OTP_LENGTH = 6;
 
-export default function ActivateAccountPage() {
+function ActivateAccountPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams(); // Get search params
   const theme = useTheme();
@@ -493,5 +477,30 @@ export default function ActivateAccountPage() {
         </StyledPaper>
       </Container>
     </Box>
+  );
+}
+
+// B2: useSearchParams() in the page above made the production build
+// fail prerendering /activate-account ("useSearchParams() should be
+// wrapped in a suspense boundary"). The page is now wrapped in Suspense.
+export default function ActivateAccountPage() {
+  return (
+    <Suspense
+      fallback={
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            height: "100vh",
+            bgcolor: "#141414",
+          }}
+        >
+          <CircularProgress color="primary" />
+        </Box>
+      }
+    >
+      <ActivateAccountPageInner />
+    </Suspense>
   );
 }

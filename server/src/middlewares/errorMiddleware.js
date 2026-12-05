@@ -4,16 +4,42 @@ const errorHandler = (err, req, res, next) => {
   err.status = err.status || 'error';
 
   console.error('ERROR caught by errorHandler:', err);
-  console.log('Does err have code?', err.code);
 
-  // اولویت با ارسال جزئیات در حالت توسعه
+  // B25: framework-level errors get clean, API-shaped responses — the raw
+  // body-parser 413 used to leak its internals (expected/limit/type).
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({
+      status: 'fail',
+      message: 'حجم داده ارسالی بیش از حد مجاز است.',
+    });
+  }
+  if (err.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+    return res.status(400).json({
+      status: 'fail',
+      message: 'داده ارسالی معتبر نیست.',
+    });
+  }
+  // Multer errors (e.g. LIMIT_FILE_SIZE from the S5 upload cap) are client
+  // errors, not 500s.
+  if (err.name === 'MulterError') {
+    const statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    return res.status(statusCode).json({
+      status: 'fail',
+      message:
+        err.code === 'LIMIT_FILE_SIZE'
+          ? 'حجم فایل بیش از حد مجاز (۵ مگابایت) است.'
+          : 'خطا در آپلود فایل.',
+    });
+  }
+
+  // S12: even in development the response no longer embeds the raw error
+  // object or stack trace — message + code only. (The full error is still
+  // logged server-side above.)
   if (process.env.NODE_ENV === 'development') {
     return res.status(err.statusCode).json({
       status: err.status,
-      error: err,
       message: err.message,
       code: err.code,
-      stack: err.stack,
     });
   }
 

@@ -34,7 +34,14 @@ router.get(
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   searchTmdbController
 );
-router.get('/:id', getMovieByIdController);
+// B11: this detail route had ONLY `protect` (from router.use above) — any
+// logged-in user could read UNPUBLISHED (PENDING) movies through it. It is
+// an admin content-management route like its siblings: restrict it.
+router.get(
+  '/:id',
+  restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
+  getMovieByIdController
+);
 router.post(
   '/',
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
@@ -46,15 +53,18 @@ router.put(
   validate(updateMovieSchema),
   updateMovieController
 );
+// S6: poster/backdrop uploads were the only mutating routes without
+// restrictTo — access control belongs on the route, not just in the
+// service layer.
 router.put(
   '/:id/poster',
-  protect,
+  restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('posterImage'),
   updateMoviePosterController
 );
 router.put(
   '/:id/backdrop',
-  protect,
+  restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('backdropImage'),
   updateMovieBackdropController
 );

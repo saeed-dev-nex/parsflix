@@ -1,74 +1,16 @@
 // client/src/components/admin/EditMovieModal.tsx
 'use client';
 
-import React, {
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  useRef,
-  ChangeEvent,
-} from 'react';
-import {
-  Card,
-  CardContent,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  CircularProgress,
-  Box,
-  Grid,
-  FormControl,
-  InputAdornment,
-  InputLabel,
-  Select,
-  MenuItem,
-  SelectChangeEvent,
-  Alert,
-  Snackbar,
-  Autocomplete,
-  Checkbox,
-  Chip,
-  Tabs,
-  Tab,
-  Typography,
-} from '@mui/material';
+import type { ApiError } from '@/lib/apiHelper';
+import React, { useState, useEffect, useMemo, useRef, ChangeEvent } from 'react';
+import { Card, CardContent, Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, CircularProgress, Box, Grid, FormControl, InputAdornment, InputLabel, Select, MenuItem, SelectChangeEvent, Alert, Autocomplete, Checkbox, Chip, Tabs, Tab, Typography } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
-import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import TitleIcon from '@mui/icons-material/Title';
 import SaveIcon from '@mui/icons-material/Save';
 import { useDispatch, useSelector } from 'react-redux';
-import { AppDispatch, RootState } from '@/store/store';
-import {
-  fetchMovieById,
-  updateMovie,
-  clearMovieError,
-  clearSelectedMovie,
-  clearMovieSuccessMessage,
-  fetchGenres, // واکشی ژانرها
-  selectSelectedMovieDetail,
-  selectMovieIsLoadingDetails,
-  selectMovieIsLoadingCreateUpdate,
-  selectMovieError,
-  selectMovieSuccessMessage,
-  selectAllGenres, // سلکتور ژانرها
-  selectMovieIsLoadingGenres,
-  uploadMoviePoster,
-  uploadMovieBackdrop,
-  selectMovieIsLoadingImageUpload, // لودینگ ژانرها
-} from '@/store/slices/movieSlice';
-import {
-  MovieStatus,
-  Gender,
-  Movie,
-  Genre,
-  UpdateMoviePayload,
-  AuthError,
-} from '@/types'; // انواع لازم
+import { AppDispatch } from '@/store/store';
+import { fetchMovieById, updateMovie, clearMovieError, clearSelectedMovie, clearMovieSuccessMessage, fetchGenres, selectSelectedMovieDetail, selectMovieIsLoadingDetails, selectMovieIsLoadingCreateUpdate, selectMovieError, selectAllGenres, selectMovieIsLoadingGenres, uploadMoviePoster, uploadMovieBackdrop, selectMovieIsLoadingImageUpload } from '@/store/slices/movieSlice';
+import { MovieStatus, Genre, UpdateMoviePayload, AuthError } from '@/types'; // انواع لازم
 import { PhotoCamera } from '@mui/icons-material';
 
 // پراپ‌های ورودی مودال
@@ -135,7 +77,6 @@ export default function EditMovieModal({
   const allGenres = useSelector(selectAllGenres);
   const isLoadingGenres = useSelector(selectMovieIsLoadingGenres);
   const isLoadingImageUpload = useSelector(selectMovieIsLoadingImageUpload);
-  const successMessage = useSelector(selectMovieSuccessMessage); // برای Snackbar
   const [posterPreview, setPosterPreview] = useState<string | null>(null);
   const [backdropPreview, setBackdropPreview] = useState<string | null>(null);
   const posterInputRef = useRef<HTMLInputElement>(null);
@@ -145,7 +86,7 @@ export default function EditMovieModal({
   // State برای ID ژانرهای انتخاب شده
   const [selectedGenreIds, setSelectedGenreIds] = useState<string[]>([]);
   // State برای پیام Snackbar
-  const [snackbar, setSnackbar] = useState<{
+  const [, setSnackbar] = useState<{
     open: boolean;
     message: string;
     severity: 'success' | 'error' | 'warning' | 'info';
@@ -325,10 +266,11 @@ export default function EditMovieModal({
         severity: 'success',
       });
       // URL در Redux state آپدیت می‌شود و Avatar/img به‌روز خواهد شد
-    } catch (err: any) {
+    } catch (err) {
+  const apiError = err as ApiError;
       setSnackbar({
         open: true,
-        message: err.message || `خطا در آپلود عکس ${imageType}.`,
+        message: apiError.message || `خطا در آپلود عکس ${imageType}.`,
         severity: 'error',
       });
       // برگرداندن پیش‌نمایش به عکس قبلی از Redux state
@@ -412,10 +354,6 @@ export default function EditMovieModal({
         severity: 'error',
       });
     }
-  };
-
-  const handleSnackbarClose = (/* ... */) => {
-    /* ... */ setSnackbar((prev) => ({ ...prev, open: false }));
   };
 
   return (

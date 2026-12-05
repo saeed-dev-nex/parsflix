@@ -17,6 +17,8 @@ export const getAllGenresController = async (req, res, next) => {
       },
     });
   } catch (error) {
-    next();
+    // B15: this was next() without the error — a database failure was
+    // silently turned into a 404 and the real error vanished.
+    next(error);
   }
 };

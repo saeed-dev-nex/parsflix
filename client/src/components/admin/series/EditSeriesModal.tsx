@@ -1,12 +1,7 @@
 'use client';
 
-import React, {
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
-  ChangeEvent,
-} from 'react';
+import type { ApiError } from '@/lib/apiHelper';
+import React, { useState, useEffect, useRef, ChangeEvent } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -33,7 +28,7 @@ import {
 } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { useDispatch, useSelector } from 'react-redux';
-import { AppDispatch, RootState } from '@/store/store';
+import { AppDispatch } from '@/store/store';
 import {
   fetchSeriesById,
   updateSeries,
@@ -50,18 +45,8 @@ import {
   uploadSeriesBackdrop,
   // fetchGenres, selectAllGenres, selectMovieIsLoadingGenres // برای ویرایش ژانر در آینده
 } from '@/store/slices/seriesSlice';
-import {
-  SeriesStatus,
-  Series,
-  UpdateSeriesPayload,
-  AuthError,
-  Genre,
-} from '@/types';
-import {
-  fetchGenres,
-  selectAllGenres,
-  selectMovieIsLoadingDetails,
-} from '@/store/slices/movieSlice';
+import { SeriesStatus, UpdateSeriesPayload, Genre } from '@/types';
+import { fetchGenres, selectAllGenres } from '@/store/slices/movieSlice';
 import { PhotoCamera } from '@mui/icons-material';
 
 interface EditSeriesModalProps {
@@ -238,7 +223,7 @@ export default function EditSeriesModal({
     try {
       await dispatch(action).unwrap();
       // پیام موفقیت توسط useEffect بالا نمایش داده می‌شود
-    } catch (err: any) {
+    } catch {
       // خطا توسط useEffect بالا نمایش داده می‌شود
       // برگرداندن پیش‌نمایش به عکس قبلی
       if (imageType === 'poster')
@@ -295,10 +280,6 @@ export default function EditSeriesModal({
       homepage: formData.homepage.trim() || null,
       genreIds: selectedGenreIds,
     };
-    // حذف فیلدهای null/undefined/NaN
-    Object.keys(updateData).forEach((key) => {
-      /* ... */
-    });
 
     try {
       const resultAction = await dispatch(
@@ -308,10 +289,11 @@ export default function EditSeriesModal({
         onSuccess();
         onClose();
       }
-    } catch (err: any) {
+    } catch (err) {
+  const apiError = err as ApiError;
       setSnackbar({
         open: true,
-        message: err.message || 'خطا در آپدیت',
+        message: apiError.message || 'خطا در آپدیت',
         severity: 'error',
       });
     }

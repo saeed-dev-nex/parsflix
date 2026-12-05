@@ -1,5 +1,3 @@
-import { AuthError } from '@/store/slices/authSlice'; // یا مسیر صحیح تایپ خطای شما
-
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5001/api/v1';
 
@@ -11,85 +9,97 @@ interface ApiGetOptions extends RequestInit {
 }
 
 /**
+ * شکل استاندارد پاسخ‌های API این پروژه (موفق و خطا).
+ * T پیش‌فرض یک آبجکت با کلیدهای ناشناخته است؛ thunkها هنگام مصرف، data را
+ * به تایپ دقیق خودشان cast می‌کنند.
+ */
+export interface ApiResponse<T = { [key: string]: unknown }> {
+  status: string;
+  message?: string;
+  data?: T;
+  code?: string;
+}
+
+/**
  * رابط پایه برای خطاهای API شامل جزئیات بیشتر
  */
-interface ApiError extends Error {
+export interface ApiError extends Error {
   status?: number; // کد وضعیت HTTP
-  data?: any; // داده‌های اضافی از پاسخ خطا (مثل {status, message, code})
+  data?: unknown; // داده‌های اضافی از پاسخ خطا (مثل {status, message, code})
   code?: string; // کد خطای سفارشی (مثل ACTIVATION_PENDING)
+}
+
+interface ApiErrorBody {
+  message?: string;
+  code?: string;
+}
+
+function toErrorBody(parsed: unknown): ApiErrorBody {
+  if (parsed && typeof parsed === 'object') {
+    const body = parsed as { message?: unknown; code?: unknown };
+    return {
+      message: typeof body.message === 'string' ? body.message : undefined,
+      code: typeof body.code === 'string' ? body.code : undefined,
+    };
+  }
+  return {};
+}
+
+function buildApiError(
+  status: number,
+  body: ApiErrorBody,
+  fallbackMessage: string
+): ApiError {
+  const error: ApiError = new Error(body.message || fallbackMessage);
+  error.status = status;
+  error.data = body;
+  error.code = body.code;
+  return error;
 }
 
 /**
  * تابع کمکی عمومی و پایه برای ارسال درخواست های fetch
- * @param {string} endpoint - مسیر endpoint به همراه query string احتمالی
- * @param {RequestInit} options - تنظیمات fetch (method, body, headers...)
- * @returns {Promise<any>} - پاسخ JSON از سرور
- * @throws {ApiError} - خطا در صورت بروز مشکل یا ناموفق بودن درخواست
+ *
+ * S13: این فایل قبلاً بدنه کامل همه پاسخ‌ها (از جمله داده کاربر و توکن‌ها)
+ * را در کنسول مرورگر لاگ می‌کرد — در نسخه production هم. همه لاگ‌های
+ * بدنه حذف شدند؛ خطاها فقط به صورت آبجکت تایپ‌شده به لایه بالاتر پرتاب
+ * می‌شوند و آن لایه تصمیم می‌گیرد چه چیزی نمایش دهد.
  */
 async function apiFetch(
   endpoint: string,
   options: RequestInit = {}
-): Promise<any> {
+): Promise<ApiResponse> {
   const url = `${API_BASE_URL}${endpoint}`;
-  // لاگ کردن درخواست قبل از ارسال
-  console.log(
-    `API Request: ${options.method || 'GET'} ${url}`,
-    options.body ? '(Body exists)' : ''
-  );
 
-  try {
-    const response = await fetch(url, {
-      // هدرهای پیش‌فرض در توابع کمکی خاص (مثل apiPost) ست می‌شوند
-      // تا برای FormData ست نشوند.
-      credentials: 'include', // همیشه کوکی‌ها را بفرست
-      ...options, // سایر آپشن‌ها (شامل method, body, headers از توابع کمکی)
-    });
+  const response = await fetch(url, {
+    credentials: 'include', // همیشه کوکی‌ها را بفرست
+    ...options,
+  });
 
-    // بررسی پاسخ - اگر موفق نبود
-    if (!response.ok) {
-      let errorData: any = {}; // مقدار پیش‌فرض
-      try {
-        // تلاش برای خواندن بدنه خطا به صورت JSON
-        errorData = await response.json();
-        console.log(`API Error Response (${response.status}):`, errorData);
-      } catch (jsonError) {
-        // اگر بدنه JSON نبود یا خطا در پارس رخ داد
-        errorData.message =
-          response.statusText || `HTTP error! Status: ${response.status}`;
-        console.log(
-          ` API Response Status: ${response.status}, Could not parse JSON body.`
-        );
-      }
-
-      // ساخت آبجکت خطای استاندارد با اطلاعات اضافی
-      const error: ApiError = new Error(
-        errorData.message || `خطای ناشناخته با کد وضعیت ${response.status}`
-      );
-      error.status = response.status;
-      error.data = errorData; // آبجکت کامل پاسخ خطا از سرور
-      error.code = errorData.code; // استخراج کد خطای سفارشی اگر وجود داشت
-
-      throw error; // پرتاب خطا برای مدیریت در thunk
+  // بررسی پاسخ - اگر موفق نبود
+  if (!response.ok) {
+    let errorBody: ApiErrorBody = {};
+    try {
+      errorBody = toErrorBody(await response.json());
+    } catch {
+      errorBody = {
+        message: response.statusText || `HTTP error! Status: ${response.status}`,
+      };
     }
-
-    // اگر پاسخ موفق بود اما محتوایی نداشت (مثل 204 No Content)
-    if (response.status === 204) {
-      console.log(`API Success Response (${response.status}): No Content`);
-      return null; // یا مقدار مناسب دیگر
-    }
-
-    // خواندن بدنه پاسخ موفق به صورت JSON
-    const data = await response.json();
-    console.log(`API Success Response (${response.status}):`, data);
-    return data;
-  } catch (error) {
-    // لاگ کردن خطای نهایی (چه از fetch چه از پردازش بالا)
-    console.error('API Fetch Error:', error);
-    // اطمینان از اینکه خطا همیشه ساختار مورد انتظار را دارد
-    const typedError: ApiError = error as any;
-    // پرتاب مجدد خطا برای مدیریت در لایه بالاتر (معمولا thunk)
-    throw typedError;
+    throw buildApiError(
+      response.status,
+      errorBody,
+      `خطای ناشناخته با کد وضعیت ${response.status}`
+    );
   }
+
+  // اگر پاسخ موفق بود اما محتوایی نداشت (مثل 204 No Content)
+  if (response.status === 204) {
+    return { status: 'success' };
+  }
+
+  // خواندن بدنه پاسخ موفق به صورت JSON
+  return (await response.json()) as ApiResponse;
 }
 
 // --- توابع کمکی برای متدهای رایج ---
@@ -104,11 +114,14 @@ export const apiGet = (endpoint: string, options: ApiGetOptions = {}) => {
   if (options.params) {
     // حذف پارامترهای با مقدار null یا undefined
     const cleanedParams = Object.entries(options.params)
-      .filter(([_, value]) => value !== undefined && value !== null)
-      .reduce((acc, [key, value]) => {
-        acc[key] = String(value);
-        return acc;
-      }, {} as Record<string, string>);
+      .filter(([, value]) => value !== undefined && value !== null)
+      .reduce(
+        (acc, [key, value]) => {
+          acc[key] = String(value);
+          return acc;
+        },
+        {} as Record<string, string>
+      );
 
     const searchParams = new URLSearchParams(cleanedParams);
     const queryString = searchParams.toString();
@@ -127,7 +140,7 @@ export const apiGet = (endpoint: string, options: ApiGetOptions = {}) => {
  */
 export const apiPost = (
   endpoint: string,
-  body: any,
+  body: unknown,
   options: RequestInit = {}
 ) => {
   return apiFetch(endpoint, {
@@ -147,7 +160,7 @@ export const apiPost = (
  */
 export const apiPut = (
   endpoint: string,
-  body: any,
+  body: unknown,
   options: RequestInit = {}
 ) => {
   return apiFetch(endpoint, {
@@ -176,46 +189,34 @@ export async function apiPutFormData(
   endpoint: string,
   formData: FormData,
   options: RequestInit = {}
-) {
+): Promise<ApiResponse> {
   const url = `${API_BASE_URL}${endpoint}`;
-  console.log(`API FormData Request: PUT ${url}`);
-  try {
-    const response = await fetch(url, {
-      method: 'PUT',
-      headers: {
-        // Content-Type را **ست نکنید**، مرورگر خودش با boundary صحیح ست می‌کند
-        Accept: 'application/json', // انتظار پاسخ JSON
-        ...options.headers,
-      },
-      body: formData, // ارسال آبجکت FormData
-      credentials: 'include',
-      ...options,
-    });
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      // Content-Type را **ست نکنید**، مرورگر خودش با boundary صحیح ست می‌کند
+      Accept: 'application/json', // انتظار پاسخ JSON
+      ...options.headers,
+    },
+    body: formData, // ارسال آبجکت FormData
+    credentials: 'include',
+    ...options,
+  });
 
-    // مدیریت خطا (مشابه apiFetch)
-    if (!response.ok) {
-      let errorData: any = {};
-      try {
-        errorData = await response.json();
-      } catch (e) {
-        errorData.message = response.statusText;
-      }
-      const error: ApiError = new Error(
-        errorData.message || `HTTP error! status: ${response.status}`
-      );
-      error.status = response.status;
-      error.data = errorData;
-      error.code = errorData.code;
-      throw error;
+  // مدیریت خطا (مشابه apiFetch)
+  if (!response.ok) {
+    let errorBody: ApiErrorBody = {};
+    try {
+      errorBody = toErrorBody(await response.json());
+    } catch {
+      errorBody = { message: response.statusText };
     }
-    if (response.status === 204) return null;
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error('API PUT FormData Error:', error);
-    const typedError: ApiError = error as any;
-    throw typedError;
+    throw buildApiError(
+      response.status,
+      errorBody,
+      `HTTP error! status: ${response.status}`
+    );
   }
+  if (response.status === 204) return { status: 'success' };
+  return (await response.json()) as ApiResponse;
 }
-
-// می‌توانید تابع مشابه apiPostFormData هم در صورت نیاز اضافه کنید

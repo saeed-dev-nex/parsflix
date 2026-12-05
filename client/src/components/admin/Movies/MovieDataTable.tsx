@@ -6,7 +6,7 @@ import {
   GridColDef,
   GridPaginationModel,
   GridActionsCellItem,
-  GridRenderCellParams,
+  GridActionsCellItemProps,
 } from '@mui/x-data-grid';
 
 interface MovieDataTableProps {
@@ -48,7 +48,7 @@ export default function MovieDataTable({
       headerAlign: 'center',
       sortable: false,
       filterable: false,
-      renderCell: (params: GridRenderCellParams<any, MovieRow>) => (
+      renderCell: (params) => (
         <Box
           sx={{
             position: 'relative',
@@ -110,9 +110,7 @@ export default function MovieDataTable({
       headerName: 'عنوان',
       flex: 0.5, // ستون عنوان فضای بیشتری بگیرد
       width: 250,
-      renderCell: (
-        params: GridRenderCellParams<any, MovieRow> // تایپ اضافه شد
-      ) => (
+      renderCell: (params) => (
         <Tooltip title={params.row.title || ''}>
           <Typography
             noWrap
@@ -136,7 +134,7 @@ export default function MovieDataTable({
       width: 120,
       align: 'center',
       headerAlign: 'center',
-      renderCell: (params: GridRenderCellParams<any, MovieRow>) => {
+      renderCell: (params) => {
         const status = params.row.status; // وضعیت از نوع MovieStatus یا string?
         let color: 'success' | 'warning' | 'default' | 'error' = 'default';
         let label = String(status || 'نامشخص');
@@ -208,7 +206,7 @@ export default function MovieDataTable({
       minWidth: 250,
       valueGetter: (value, row) =>
         row.addedBy?.name || row.addedBy?.email || '-',
-      renderCell: (params: GridRenderCellParams<any, MovieRow>) => (
+      renderCell: (params) => (
         <Tooltip title={params.row.addedBy?.email || ''}>
           <Typography
             variant='body2'
@@ -252,7 +250,7 @@ export default function MovieDataTable({
           currentUserRole === Role.SUPER_ADMIN ||
           (currentUserRole === Role.ADMIN && row.addedBy?.id === currentUserId);
         // ----------------------------------------------------
-        let actions = [];
+        const actions: React.ReactElement<GridActionsCellItemProps>[] = [];
 
         if (onView) {
           actions.push(
@@ -295,11 +293,6 @@ export default function MovieDataTable({
               label='View'
               onClick={() => onView(recordId)}
               color='primary'
-              sx={{
-                '&.MuiButtonBase-root': {
-                  padding: 0,
-                },
-              }}
             />
           );
         }
@@ -352,11 +345,6 @@ export default function MovieDataTable({
             onClick={() => onEdit(recordId)}
             color='primary'
             disabled={!canEditDelete}
-            sx={{
-              '&.MuiButtonBase-root': {
-                padding: 0,
-              },
-            }}
           />,
           <GridActionsCellItem
             key={`delete-${recordId}`}
@@ -405,11 +393,6 @@ export default function MovieDataTable({
             onClick={() => onDelete(recordId)}
             color='inherit'
             disabled={!canEditDelete}
-            sx={{
-              '&.MuiButtonBase-root': {
-                padding: 0,
-              },
-            }}
           />
         );
 
@@ -541,7 +524,7 @@ export default function MovieDataTable({
               outline: 'none',
             },
         }}
-        componentsProps={{
+        slotProps={{
           pagination: {
             sx: {
               '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows':

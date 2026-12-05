@@ -1,7 +1,7 @@
 "use client";
 import { Typography, Box } from '@mui/material';
 
-export default function AdminَActorsPage() {
+export default function AdminActorsPage() {
   return (
     <Box>
       <Typography variant="h4" sx={{ mb: 3, fontWeight: 'bold' }}>مدیریت بازیگران</Typography>

@@ -7,6 +7,7 @@ import {
   logoutController,
   getMeController,
   activateAccountController,
+  resendActivationController,
   googleSignInController,
   checkEmailController,
 } from '../../controllers/auth/authController.js';
@@ -22,6 +23,7 @@ import {
   signupSchema,
   loginSchema,
   activationSchema,
+  resendActivationSchema,
   checkEmailSchema,
 } from '../../validations/authValidation.js';
 
@@ -50,6 +52,15 @@ router.post(
   strictAuthRateLimiter,
   validate(activationSchema),
   activateAccountController
+);
+
+// B7: resend-activation route — the controller and service existed but no
+// route was registered, so the client's "resend code" flow always 404'd.
+router.post(
+  '/resend-activation-code',
+  strictAuthRateLimiter,
+  validate(resendActivationSchema),
+  resendActivationController
 );
 
 // No need to validate logoutSchema

@@ -1,5 +1,4 @@
 import { styled, Typography } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
 
 export const SectionTitle = styled(Typography)(({ theme }) => ({
     fontWeight: 'bold',

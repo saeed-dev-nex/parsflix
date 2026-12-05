@@ -1,19 +1,9 @@
 // client/src/components/landing/HeroSection.tsx (یا هر مسیری که قرار دارد)
 'use client';
 import { useState, useEffect, useRef, SetStateAction, Dispatch } from 'react';
-import {
-  Box,
-  Container,
-  Typography,
-  TextField,
-  Button,
-  useMediaQuery,
-  useTheme,
-  InputAdornment,
-  CircularProgress,
-} from '@mui/material';
-import ChevronLeftIcon from '@mui/icons-material/ChevronRight'; // آیکون برای RTL مناسب است
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward'; // در RTL به صورت خودکار برعکس می‌شود؟ باید تست شود یا از آیکون دیگری استفاده کرد
+import { Box, Container, Typography, TextField, Button, useMediaQuery, useTheme, CircularProgress } from '@mui/material';
+ // آیکون برای RTL مناسب است
+ // در RTL به صورت خودکار برعکس می‌شود؟ باید تست شود یا از آیکون دیگری استفاده کرد
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, EffectFade, Navigation } from 'swiper/modules';
 import { styled, alpha } from '@mui/material/styles'; // alpha را ایمپورت کنید
@@ -22,7 +12,7 @@ import 'swiper/css';
 import 'swiper/css/effect-fade';
 import 'swiper/css/navigation';
 import { MediaItem } from '@/types';
-import { ChevronRight, Movie, Tv } from '@mui/icons-material';
+import { ChevronRight } from '@mui/icons-material';
 
 // --- Styled Components با استفاده از Theme ---
 
@@ -159,15 +149,13 @@ interface heroSectionProps {
 const HeroSection: React.FC<heroSectionProps> = ({
   items,
   isLoading,
-  isCheckingEmail,
   setEmail,
   email,
   handleSubmit,
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const isTablet = useMediaQuery(theme.breakpoints.down('md'));
-  const [swiperKey, setSwiperKey] = useState(0);
+  const [, setSwiperKey] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [progress, setProgress] = useState(100);
   const swiperRef = useRef<SwiperType | null>(null);
@@ -175,13 +163,6 @@ const HeroSection: React.FC<heroSectionProps> = ({
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(e.target.value);
-  };
-
-  // تابع ساخت URL تصویر - بدون تغییر (فقط مطمئن شوید تصاویر در دسترس هستند)
-  const imageGenerate = (id: number, width: number, height: number): string => {
-    // TODO: آدرس دهی تصاویر خودتان را اینجا قرار دهید
-    // return `/images/hero-slide-${id}.jpg`;
-    return `https://via.assets.so/movie.png?id=${id}&q=95&w=${width}&h=${height}&fit=fill`; // Placeholder
   };
 
   // تابع زمانسنج پیشرفت - منطق بدون تغییر

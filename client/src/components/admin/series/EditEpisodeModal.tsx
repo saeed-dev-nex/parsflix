@@ -1,38 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useRef, ChangeEvent } from 'react';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  CircularProgress,
-  Box,
-  Grid,
-  Avatar,
-  Typography,
-  Alert,
-  Snackbar,
-} from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, CircularProgress, Box, Grid, Typography, Alert } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
-import SaveIcon from '@mui/icons-material/Save';
 import MovieFilterIcon from '@mui/icons-material/MovieFilter'; // آیکن برای still
 import { useDispatch, useSelector } from 'react-redux';
-import { AppDispatch, RootState } from '@/store/store';
-import {
-  updateEpisode,
-  uploadEpisodeStill,
-  clearEpisodeError,
-  clearEpisodeSuccessMessage,
-  selectEpisodeIsLoadingUpdate,
-  selectEpisodeIsLoadingStillUpload,
-  selectEpisodeError,
-  selectEpisodeSuccessMessage,
-} from '@/store/slices/episodeSlice'; // <-- از episodeSlice
-import { Episode, UpdateEpisodeData, AuthError } from '@/types';
+import { AppDispatch } from '@/store/store';
+import { updateEpisode, uploadEpisodeStill, clearEpisodeError, selectEpisodeIsLoadingUpdate, selectEpisodeIsLoadingStillUpload, selectEpisodeError } from '@/store/slices/episodeSlice'; // <-- از episodeSlice
+import { Episode, UpdateEpisodeData } from '@/types';
 
 interface EditEpisodeModalProps {
   open: boolean;
@@ -119,7 +94,7 @@ export default function EditEpisodeModal({
         uploadEpisodeStill({ episodeId: episodeData.id, file })
       ).unwrap();
       // پیام موفقیت در والد از طریق رفرش seriesDetails نشان داده می‌شود
-    } catch (err) {
+    } catch {
       setStillPreview(episodeData.stillPath || null);
       // پیام خطا در والد
     }
@@ -141,7 +116,7 @@ export default function EditEpisodeModal({
       ).unwrap();
       onSuccess();
       onClose();
-    } catch (err) {
+    } catch {
       /* خطا در والد نمایش داده می‌شود */
     }
   };

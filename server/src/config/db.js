@@ -1,12 +1,9 @@
 import { PrismaClient } from "@prisma/client";
+// S3: Prisma used to run with log: ['query', ...] — every SQL statement
+// WITH its parameters (password hashes, activation tokens, ...) landed in
+// the server logs. Query logging stays off; only warnings/errors remain.
 const prisma = new PrismaClient({
-  log: ["query", "info", "warn", "error"],
+  log: ["warn", "error"],
 });
-
-console.log("Prisma Client Initialized");
-// process.on('SIGINT', async () => {
-//   await prisma.$disconnect();
-//   process.exit(0);
-// });
 
 export default prisma;
