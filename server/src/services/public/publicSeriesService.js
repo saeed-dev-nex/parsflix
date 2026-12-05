@@ -1,5 +1,5 @@
 import prisma from '../../config/db.js';
-import { SeriesStatus } from '@prisma/client';
+import { SeriesStatus, CreditType } from '@prisma/client';
 import AppError from '../../utils/AppError.js';
 
 /**

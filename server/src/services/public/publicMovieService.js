@@ -1,6 +1,6 @@
 import AppError from '../../utils/AppError.js';
 import prisma from '../../config/db.js';
-import { MovieStatus } from '@prisma/client';
+import { MovieStatus, CreditType } from '@prisma/client';
 
 /**
  *  service for get list of public movies Published status
