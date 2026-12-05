@@ -105,7 +105,7 @@ export async function signupUser({ email, password, name }) {
   }
 
   // 6. create token for new User
-  const token = tokenSender(newUser);
+  const token = await tokenSender(newUser);
   // 7. return user and token
   return {
     user: newUser,
