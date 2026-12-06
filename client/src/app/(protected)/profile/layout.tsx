@@ -1,36 +1,10 @@
 "use client";
 import { useState } from "react";
-import {
-  AppBar,
-  Avatar,
-  Box,
-  CssBaseline,
-  Divider,
-  IconButton,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Toolbar,
-  Typography,
-  useTheme,
-} from "@mui/material";
-import {
-  AccountCircle,
-  Edit,
-  Favorite,
-  Logout,
-  Menu,
-  People,
-  Settings,
-  Visibility,
-} from "@mui/icons-material";
+import { AppBar, Box, CssBaseline, IconButton, Toolbar, Typography } from "@mui/material";
+import { Menu } from "@mui/icons-material";
 import { Role, User } from "@/types";
 import Sidebar from "@/components/layout/profile.layout/Sidebar";
 import { useAuthProtection } from "@/hooks/useAuthProtection";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import { logoutUser } from "@/store/slices/authSlice";
 import { useDispatch } from "react-redux";
 import { AppDispatch } from "@/store/store";
@@ -40,14 +14,11 @@ export default function ProfileLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { isLoading: isAuthLoading, currentUser } = useAuthProtection({
+  const { currentUser } = useAuthProtection({
     allowedRoles: [Role.USER, Role.ADMIN, Role.SUPER_ADMIN], // فقط ادمین و سوپرادمین
     redirectTo: "/", // اگر نقش مجاز نبود به اینجا برو
   });
-  const router = useRouter();
-  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const theme = useTheme();
   const dispatch = useDispatch<AppDispatch>();
 
   const handleLogout = async () => {

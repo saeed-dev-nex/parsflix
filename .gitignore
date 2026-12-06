@@ -39,3 +39,7 @@ server/.env
 Thumbs.db
 yarn-debug.log*
 yarn-error.log*
+
+# Firebase service-account credentials must never be committed (S1)
+server/src/config/*firebase-adminsdk*.json
+*firebase-adminsdk*.json

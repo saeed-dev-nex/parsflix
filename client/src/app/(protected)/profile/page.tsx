@@ -9,35 +9,17 @@ import React, {
   ChangeEvent,
 } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import {
-  Box,
-  Typography,
-  TextField,
-  Button,
-  Avatar,
-  Grid,
-  Paper,
-  CircularProgress,
-  Snackbar,
-  Alert,
-  Select,
-  MenuItem,
-  InputLabel,
-  FormControl,
-  SelectChangeEvent,
-  IconButton,
-  Tooltip,
-} from '@mui/material';
+import { Box, Typography, TextField, Button, Avatar, Grid, Paper, CircularProgress, Snackbar, Alert, Select, MenuItem, InputLabel, FormControl, SelectChangeEvent } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import SaveIcon from '@mui/icons-material/Save';
 import EditIcon from '@mui/icons-material/Edit';
-import { styled, useTheme } from '@mui/material/styles';
+import { styled } from '@mui/material/styles';
 
 import { useAuthProtection } from '@/hooks/useAuthProtection'; // هوک محافظت
-import { RootState, AppDispatch } from '@/store/store';
-import { selectCurrentUser } from '@/store/slices/authSlice'; // خواندن کاربر از authSlice
+import { AppDispatch } from '@/store/store';
+ // خواندن کاربر از authSlice
 import {
   updateUserProfile, // <-- از profileSlice
   uploadProfilePicture, // <-- از profileSlice
@@ -48,13 +30,13 @@ import {
   clearProfileError,
   clearProfileSuccessMessage,
 } from '@/store/slices/profileSlice'; // <-- ایمپورت‌های مربوط به profileSlice
-import { Gender, User, UpdateUserProfileData } from '@/types'; // تایپ‌های لازم
+import { Gender, UpdateUserProfileData } from '@/types'; // تایپ‌های لازم
 
 // --- استایل‌ها ---
-const EditProfilePaper = styled(Paper)(({ theme }) => ({
+const EditProfilePaper = styled(Paper)(() => ({
   /* ... */
 }));
-const StyledTextField = styled(TextField)(({ theme }) => ({
+const StyledTextField = styled(TextField)(() => ({
   /* ... */
 }));
 // --- پایان استایل‌ها ---
@@ -74,7 +56,6 @@ const initialFormData: UserProfileFormData = {
 export default function ProfileInfoPage() {
   // --- Hooks ---
   const dispatch = useDispatch<AppDispatch>();
-  const theme = useTheme();
   const { isLoading: isAuthLoading, currentUser } = useAuthProtection(); // محافظت و گرفتن کاربر از authSlice
   // --- خواندن state های مربوط به عملیات پروفایل از profileSlice ---
   const isLoadingUpdate = useSelector(selectProfileIsLoadingUpdate);
@@ -86,7 +67,7 @@ export default function ProfileInfoPage() {
   // --- Local State ---
   const [formData, setFormData] =
     useState<UserProfileFormData>(initialFormData);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null); // فقط برای عکس پروفایل
+  const [, setSelectedFile] = useState<File | null>(null); // فقط برای عکس پروفایل
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -198,7 +179,7 @@ export default function ProfileInfoPage() {
       await dispatch(uploadProfilePicture(file)).unwrap();
       // پیام موفقیت توسط useEffect بالا و سلکتور نمایش داده می‌شود
       setSelectedFile(null); // پاک کردن فایل پس از آپلود موفق
-    } catch (err) {
+    } catch {
       // خطا توسط useEffect بالا و سلکتور نمایش داده می‌شود
       // برگرداندن پیش‌نمایش به عکس قبلی
       setPreviewUrl(currentUser?.profilePictureUrl || null);

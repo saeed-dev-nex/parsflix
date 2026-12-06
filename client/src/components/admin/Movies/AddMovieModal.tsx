@@ -1,5 +1,6 @@
 'use client';
 
+import type { ApiError } from '@/lib/apiHelper';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Dialog,
@@ -28,7 +29,6 @@ import { AppDispatch, RootState } from '@/store/store';
 import { apiGet } from '@/lib/apiHelper';
 import { createMovie, clearMovieError } from '@/store/slices/movieSlice';
 import { MovieStatus } from '@/types';
-import { AuthError } from '@/store/slices/authSlice';
 
 interface TmdbSearchResult {
   id: number;
@@ -83,14 +83,15 @@ export default function AddMovieModal({
             params: { query },
           });
           if (response?.status === 'success' && response?.data?.results) {
-            setOptions(response.data.results);
+            setOptions(response.data.results as TmdbSearchResult[]);
           } else {
             setOptions([]);
             setSearchError(response?.message || 'Error searching TMDB');
           }
-        } catch (err: any) {
+        } catch (err) {
+  const apiError = err as ApiError;
           setOptions([]);
-          setSearchError(err.message || 'Network error while searching TMDB');
+          setSearchError(apiError.message || 'Network error while searching TMDB');
         } finally {
           setIsSearching(false);
         }

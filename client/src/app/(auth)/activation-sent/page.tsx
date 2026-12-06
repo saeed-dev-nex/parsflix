@@ -1,20 +1,10 @@
 // client/src/app/(public)/auth/activation-sent/page.tsx
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation"; // useSearchParams برای خواندن پارامترها
 import Link from "next/link";
-import {
-  Box,
-  Container,
-  Typography,
-  Button,
-  Paper,
-  Icon,
-  useTheme,
-  useMediaQuery,
-  CircularProgress,
-} from "@mui/material"; // Added useTheme, useMediaQuery
+import { Box, Container, Typography, Button, Paper, Icon, useTheme, CircularProgress } from "@mui/material"; // Added useTheme, useMediaQuery
 import { styled } from "@mui/material/styles";
 import MarkEmailReadOutlinedIcon from "@mui/icons-material/MarkEmailReadOutlined";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
@@ -23,23 +13,6 @@ import { selectAuthIsLoading } from "@/store/slices/authSlice";
 import { useSelector } from "react-redux";
 
 // --- استایل‌ها ---
-
-const Logo = styled(Typography)(({ theme }) => ({
-  fontWeight: 900,
-  fontSize: "2.5rem",
-  letterSpacing: "-1px",
-  background: `linear-gradient(90deg, #e50914, #ff5f6d)`,
-  WebkitBackgroundClip: "text",
-  WebkitTextFillColor: "transparent",
-  marginBottom: "2rem",
-  width: "100%",
-  textAlign: "center",
-  textShadow: "0 2px 10px rgba(229, 9, 20, 0.3)",
-  transition: "transform 0.3s ease",
-  "&:hover": {
-    transform: "scale(1.05)",
-  },
-}));
 
 const StyledPaper = styled(Paper)(({ theme }) => ({
   padding: theme.spacing(4, 5),
@@ -90,14 +63,13 @@ const ActivateButton = styled(Button)(({ theme }) => ({
 }));
 // --- پایان استایل‌ها ---
 
-export default function ActivationSentPage() {
+function ActivationSentPageInner() {
   const isCheckingAuth = useRedirectIfAuthenticated("/");
   const router = useRouter();
   const searchParams = useSearchParams();
   const isLoading = useSelector(selectAuthIsLoading);
   const email = searchParams.get("email"); // خواندن ایمیل از query string (اختیاری)
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   if (isCheckingAuth || isLoading) {
     return (
       <Box
@@ -212,11 +184,6 @@ export default function ActivationSentPage() {
                 style={{
                   color: "#b3b3b3",
                   textDecoration: "none",
-                  "&:hover": {
-                    color: "#fff",
-                    textDecoration: "underline",
-                    textDecorationColor: "#e50914",
-                  },
                 }}
               >
                 بازگشت به ورود
@@ -226,5 +193,29 @@ export default function ActivationSentPage() {
         </StyledPaper>
       </Container>
     </Box>
+  );
+}
+
+// The production prerender failed on this page for the same reason as
+// /activate-account: useSearchParams() needs a Suspense boundary (B2).
+export default function ActivationSentPage() {
+  return (
+    <Suspense
+      fallback={
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            height: '100vh',
+            bgcolor: '#141414',
+          }}
+        >
+          <CircularProgress color='primary' />
+        </Box>
+      }
+    >
+      <ActivationSentPageInner />
+    </Suspense>
   );
 }

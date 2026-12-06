@@ -1,48 +1,13 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  Container,
-  Typography,
-  Box,
-  Grid,
-  CircularProgress,
-  Alert,
-  Pagination,
-  Paper,
-  Select,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Button,
-  ButtonGroup,
-  Chip,
-  Slider,
-  TextField,
-  SelectChangeEvent,
-  Avatar, // Slider, TextField برای فیلترهای پیشرفته‌تر
-} from '@mui/material';
+import { Container, Typography, Box, Grid, CircularProgress, Alert, Pagination, Paper, Select, MenuItem, FormControl, InputLabel, Button, ButtonGroup, SelectChangeEvent, Avatar } from '@mui/material';
 import ViewListIcon from '@mui/icons-material/ViewList';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
-import FilterListIcon from '@mui/icons-material/FilterList';
 
-import { AppDispatch, RootState } from '@/store/store';
-import {
-  fetchPublicMovies,
-  fetchMovieFilterOptions,
-  fetchNewestMoviesSlider,
-  selectPublicMovies,
-  selectNewestMoviesSlider,
-  selectMovieFilterOptions,
-  selectPublicMoviesPagination,
-  selectIsLoadingPublicMovies,
-  selectIsLoadingMovieFilterOptions,
-  selectIsLoadingNewestSlider,
-  selectPublicContentError,
-  clearPublicContentError,
-  setPublicMoviesCurrentPage, // برای کنترل صفحه‌بندی
-} from '@/store/slices/publicContentSlice'; // <-- از publicContentSlice
+import { AppDispatch } from '@/store/store';
+import { fetchPublicMovies, fetchMovieFilterOptions, fetchNewestMoviesSlider, selectPublicMovies, selectNewestMoviesSlider, selectMovieFilterOptions, selectPublicMoviesPagination, selectIsLoadingPublicMovies, selectIsLoadingMovieFilterOptions, selectIsLoadingNewestSlider, selectPublicContentError, setPublicMoviesCurrentPage } from '@/store/slices/publicContentSlice'; // <-- از publicContentSlice
 import MediaCard from '@/components/cards/MediaCard'; // برای نمای گرید
 // import MovieListItemCard from '@/components/cards/MovieListItemCard'; // برای نمای لیست (بعدا ایجاد می‌شود)
 import HeroSlider from '@/components/pageContent/HeroSlider'; // یا یک کامپوننت اسلایدر ساده‌تر
@@ -366,11 +331,7 @@ export default function PublicMoviesPage() {
             >
               {' '}
               {/* 5 کارت در lg */}
-              <MediaCard
-                item={movie}
-                isLoading={isLoadingMovies}
-                viewMode={viewMode} 
-              />
+              <MediaCard item={movie} />
               {/* فرض MediaItem شامل فیلدهای لازم است */}
             </Grid>
           ))}

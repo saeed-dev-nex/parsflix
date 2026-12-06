@@ -1,5 +1,6 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
+import { getAuth, Auth } from 'firebase/auth';
+
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -10,7 +11,38 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
+let cachedAuth: Auth | null = null;
+let initAttempted = false;
 
-export { app, auth };
+/**
+ * S10: Firebase used to be initialized at module import time —
+ * `getAuth()` threw `auth/invalid-api-key` during render whenever the
+ * NEXT_PUBLIC_FIREBASE_* variables were unset, crashing the login and
+ * signup pages entirely. Initialization is now lazy and guarded: callers
+ * get `null` when Firebase is not configured and can disable the Google
+ * button instead of crashing.
+ */
+export function getFirebaseAuth(): Auth | null {
+  if (cachedAuth) return cachedAuth;
+  if (initAttempted) return null;
+  initAttempted = true;
+
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn(
+        'Firebase is not configured (NEXT_PUBLIC_FIREBASE_* missing); Google sign-in is disabled.'
+      );
+    }
+    return null;
+  }
+
+  try {
+    const app: FirebaseApp = !getApps().length
+      ? initializeApp(firebaseConfig)
+      : getApp();
+    cachedAuth = getAuth(app);
+    return cachedAuth;
+  } catch {
+    return null;
+  }
+}

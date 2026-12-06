@@ -1,6 +1,8 @@
 import AppError from '../../utils/AppError.js';
 import prisma from '../../config/db.js';
 import { MovieStatus, CreditType } from '@prisma/client';
+import { parsePagination } from '../../utils/pagination.js';
+import { mapToMediaItem } from './contentService.js';
 
 /**
  *  service for get list of public movies Published status
@@ -41,10 +43,14 @@ export const getPublicMoviesService = async ({
     }`
   );
   try {
-    const skip = (page - 1) * limit;
-    const take = parseInt(limit, 10);
-    if (isNaN(take) || take <= 0)
-      throw new AppError('مقدار limit نامعتبر است.', 400);
+    // B10: sanitized/clamped pagination (see utils/pagination.js) —
+    // limit=-5 / page=-1 / limit=abc used to crash Prisma (500) and
+    // limit=1000000 had no ceiling.
+    const {
+      page: safePage,
+      limit: take,
+      skip,
+    } = parsePagination({ page, limit }, { defaultLimit: 20 });
 
     const allowedSortFields = [
       'title',
@@ -127,11 +133,13 @@ export const getPublicMoviesService = async ({
       movies,
       totalMovies,
       totalPages,
-      currentPage: parseInt(page, 10),
+      currentPage: safePage,
       limit: take,
     };
   } catch (error) {
     console.error('[Public Service] Error fetching public movies list:', error);
+    // B9: operational errors (e.g. a 400) must not be re-wrapped as 500.
+    if (error instanceof AppError) throw error;
     throw new AppError('خطا در واکشی لیست فیلم‌ها برای نمایش عمومی.', 500);
   }
 };
@@ -230,7 +238,7 @@ export const getPublicMovieDetailsByIdService = async (id) => {
   );
   try {
     let whereClause;
-    // Determine the type of identifier (CUID internal ID, or TMDB ID numeric, or Slug string)
+    // Determine the type of identifier (CUID internal ID, or TMDB ID numeric)
     if (!isNaN(parseInt(id, 10))) {
       // If it's a number, it's a TMDB ID
       whereClause = { tmdbId: parseInt(id, 10) };
@@ -238,12 +246,12 @@ export const getPublicMovieDetailsByIdService = async (id) => {
       // Assuming CUID (25 characters without a dash)
       whereClause = { id: id };
     } else {
-      // otherwise, assume it's a Slug
-      whereClause = { slug: id }; // <-- if you added slug field to Movie model
-      // If you don't have a slug, limit this section to internal id or tmdbId
+      // B12: the Movie model has NO slug field — the old code built
+      // `{ slug: id }` here, which Prisma rejects with a validation error
+      // (500). An identifier that is neither a TMDB id nor a CUID simply
+      // does not identify a movie: answer 404.
+      throw new AppError(`فیلمی با شناسه '${id}' یافت نشد.`, 404);
     }
-    // If you don't have a slug, you can only search by id or tmdbId:
-    // const whereClause = isNaN(parseInt(id, 10)) ? { id: id } : { tmdbId: parseInt(id, 10) };
 
     const movie = await prisma.movie.findUnique({
       where: whereClause,
@@ -326,6 +334,9 @@ export const getPublicMovieDetailsByIdService = async (id) => {
  * دریافت جدیدترین فیلم‌های منتشر شده برای اسلایدر
  */
 export const getNewestMoviesSliderService = async (limit = 10) => {
+  // B10: the controller passes parseInt(req.query.limit) which may be NaN
+  // or huge — sanitize here as well.
+  const { take } = parsePagination({ limit }, { defaultLimit: 10 });
   console.log('[ContentService] Fetching newest movies for slider...');
   try {
     const movies = await prisma.movie.findMany({
@@ -335,7 +346,7 @@ export const getNewestMoviesSliderService = async (limit = 10) => {
         backdropPath: { not: null },
       },
       orderBy: { releaseDate: 'desc' }, // یا createdAt
-      take: limit,
+      take,
       select: {
         /* ... فیلدهای لازم برای اسلایدر کلاینت (مشابه MediaItem) ... */
         id: true,

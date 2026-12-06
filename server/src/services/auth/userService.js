@@ -47,7 +47,9 @@ export const updateUserProfileService = async (userId, data) => {
     return updatedUser;
   } catch (error) {
     console.error('Error updating user profile:', error);
-    // can check prisma for special Errors
+    // B9: the 400 AppError above ("no valid data") used to be swallowed by
+    // this catch and replaced with a 500.
+    if (error instanceof AppError) throw error;
     throw new AppError('خطا در به‌روزرسانی پروفایل در دیتابیس.', 500);
   }
 };

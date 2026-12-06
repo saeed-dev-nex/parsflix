@@ -1,13 +1,9 @@
+import type { ApiError } from '@/lib/apiHelper';
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { RootState } from '../store';
 
 import { apiGet } from '@/lib/apiHelper';
-import {
-  AuthError,
-  HomepageState,
-  MediaItem,
-  MoviesApiResponse,
-} from '@/types';
+import { AuthError, HomepageState, MediaItem } from '@/types';
 
 const initialState: HomepageState = {
   heroSliderItems: [],
@@ -45,9 +41,10 @@ export const fetchHeroSliderItems = createAsyncThunk<MediaItem[]>(
           responseData?.message || 'ساختار پاسخ هیرو نامعتبر است'
         );
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی آیتم‌های هیرو',
+        message: apiError.message || 'خطا در واکشی آیتم‌های هیرو',
       } as AuthError);
     }
   }
@@ -67,8 +64,9 @@ export const fetchTrendingMovies = createAsyncThunk<MediaItem[]>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -84,8 +82,9 @@ export const fetchRecommendedShows = createAsyncThunk<MediaItem[]>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -101,8 +100,9 @@ export const fetchFeaturedItem = createAsyncThunk<MediaItem>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -116,8 +116,9 @@ export const fetchTop10Movies = createAsyncThunk<MediaItem[]>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -128,16 +129,13 @@ export const fetchTop10Series = createAsyncThunk<MediaItem[]>(
     try {
       const responseData = await apiGet('/content/top-10-series');
       if (responseData?.status === 'success' && responseData?.data?.items) {
-        console.log(
-          'This is result of top 10 series in home slice: ',
-          responseData.data.items
-        );
         return responseData.data.items as MediaItem[];
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -152,32 +150,24 @@ export const fetchUpcomingMovies = createAsyncThunk<
   MediaItem[],
   FetchUpcomingParams | void // پارامترها اختیاری هستند
 >('homepage/fetchUpcomingMovies', async (params, { rejectWithValue }) => {
-  console.log('<-------------- UPCOMING MOVIES SLICE ---------------->');
-
   try {
-    const queryParams = params
-      ? new URLSearchParams(
-          Object.entries(params).filter(
-            ([, value]) => value !== undefined
-          ) as any
-        ).toString()
-      : '';
-
-    const responseData = await apiGet(`/content/upcoming-movies`);
-    console.log('Responce recived from server UCOMINGMOVIE : ', responseData);
+    const responseData = await apiGet(`/content/upcoming-movies`, {
+      params: { page: params?.page, limit: params?.limit },
+    });
 
     if (
       responseData &&
       responseData.status === 'success' &&
       responseData.data?.items
     ) {
-      return responseData.data.items;
+      return responseData.data.items as MediaItem[];
     } else {
       throw new Error(responseData?.message || '...');
     }
-  } catch (error: any) {
+  } catch (error) {
+  const apiError = error as ApiError;
     return rejectWithValue({
-      message: error.message || 'An unknown error occurred',
+      message: apiError.message || 'An unknown error occurred',
     });
   }
 });
@@ -187,28 +177,22 @@ export const fetchUpcomingSeries = createAsyncThunk<
   FetchUpcomingParams | void // پارامترها اختیاری هستند
 >('homepage/fetchUpcomingSeries', async (params, { rejectWithValue }) => {
   try {
-    const queryParams = params
-      ? new URLSearchParams(
-          Object.entries(params).filter(
-            ([, value]) => value !== undefined
-          ) as any
-        ).toString()
-      : '';
-    const responseData = await apiGet(
-      `/content/upcoming-series?${queryParams}`
-    );
+    const responseData = await apiGet(`/content/upcoming-series`, {
+      params: { page: params?.page, limit: params?.limit },
+    });
     if (
       responseData &&
       responseData.status === 'success' &&
       responseData.data?.items
     ) {
-      return responseData.data.items;
+      return responseData.data.items as MediaItem[];
     } else {
       throw new Error(responseData?.message || '...');
     }
-  } catch (error: any) {
+  } catch (error) {
+  const apiError = error as ApiError;
     return rejectWithValue({
-      message: error.message || 'An unknown error occurred',
+      message: apiError.message || 'An unknown error occurred',
     });
   }
 });

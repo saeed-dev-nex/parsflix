@@ -11,6 +11,9 @@ export const validate = (schema) => (req, res, next) => {
     }
     next();
   } catch (error) {
+    // B16: the catch used to only log — neither next() nor a response —
+    // so an unexpected throw inside safeParse hung the request forever.
     console.error('unexpected Error : ', error);
+    next(error);
   }
 };

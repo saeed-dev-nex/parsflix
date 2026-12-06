@@ -1,13 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  clearSeriesError,
-  clearSeriesProcessingMessage,
-  createSeries,
-  selectSeriesError,
-  selectSeriesIsLoading,
-  selectSeriesIsProcessing,
-  selectSeriesProcessingMessage,
-} from '@/store/slices/seriesSlice';
+import type { ApiError } from '@/lib/apiHelper';
+import React, { useEffect, useState } from 'react';
+import { clearSeriesError, clearSeriesProcessingMessage, createSeries, selectSeriesError, selectSeriesIsProcessing, selectSeriesProcessingMessage } from '@/store/slices/seriesSlice';
 import { AppDispatch } from '@/store/store';
 import {
   AddSeriesModalProps,
@@ -16,7 +9,6 @@ import {
 } from '@/types';
 import { useDispatch, useSelector } from 'react-redux';
 import { apiGet } from '@/lib/apiHelper';
-import { clear } from 'console';
 import { useDebouncedCallback } from 'use-debounce';
 import {
   Alert,
@@ -48,7 +40,6 @@ export default function AddSeriesModal({
   onSuccess,
 }: AddSeriesModalProps) {
   const dispatch = useDispatch<AppDispatch>();
-  const isLoading = useSelector(selectSeriesIsLoading);
   const isProcessing = useSelector(selectSeriesIsProcessing);
   const processingMessage = useSelector(selectSeriesProcessingMessage);
   const createError = useSelector(selectSeriesError);
@@ -74,14 +65,15 @@ export default function AddSeriesModal({
           params: { query },
         }); // <-- API جستجوی سریال
         if (response?.status === 'success' && response?.data?.results) {
-          setOptions(response.data.results);
+          setOptions(response.data.results as TmdbSeriesSearchResult[]);
         } else {
           setOptions([]);
           setSearchError(response?.message || 'خطا در جستجوی سریال');
         }
-      } catch (err: any) {
+      } catch (err) {
+  const apiError = err as ApiError;
         setOptions([]);
-        setSearchError(err.message || 'خطای شبکه هنگام جستجو');
+        setSearchError(apiError.message || 'خطای شبکه هنگام جستجو');
       } finally {
         setIsSearching(false);
       }
@@ -132,10 +124,11 @@ export default function AddSeriesModal({
       onClose();
       dispatch(clearSeriesError());
       dispatch(clearSeriesProcessingMessage());
-    } catch (error: any) {
-      console.error('Error creating series:', error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error('Error creating series:', apiError);
       alert(
-        error?.message ||
+        apiError.message ||
           'خطا در ایجاد سریال. لطفا دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.'
       );
     }

@@ -15,14 +15,9 @@ router.use(protect);
 router.use(restrictTo(Role.ADMIN, Role.SUPER_ADMIN)); // یا فقط سوپرادمین؟
 
 // روت آپدیت فصل
+// B14: this PUT /:id was registered twice with the same handler (the
+// second registration was unreachable dead code) — one registration now.
 router.put('/:id', validate(updateSeasonSchema), updateSeasonController);
-// روت آپدیت اطلاعات پایه فصل
-router.put(
-  '/:id',
-  restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
-  validate(updateSeasonSchema),
-  updateSeasonController
-);
 
 // روت آپدیت پوستر فصل
 router.put(

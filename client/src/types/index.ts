@@ -1,7 +1,5 @@
 // client/src/types/index.ts
 
-import { apiGet } from '@/lib/apiHelper';
-import { createAsyncThunk } from '@reduxjs/toolkit';
 
 export enum Role {
   USER = 'USER',
@@ -34,6 +32,8 @@ export interface User {
   profilePictureUrl?: string | null;
   role: Role;
   isActivated?: boolean;
+  isBlocked?: boolean;
+  blockReason?: string | null;
   dateOfBirth?: string | null;
   gender?: Gender | null;
 }
@@ -120,7 +120,8 @@ export interface DashboardStats {
   userCountAdmin?: number | null;
   userCountSuperAdmin?: number | null;
   userCountTotal?: number | null;
-  // pendingSeriesCount?: number;
+  pendingSeriesCount?: number;
+  PublishedSeriesCount?: number;
 }
 export interface RecentUserActivity {
   id: string;
@@ -192,8 +193,9 @@ export interface UpdateMoviePayload {
       | 'rottenTomatoesScore'
     >
   > & {
-    // Relations Update add latter
-    // genreIds?: string[];
+    // The server accepts genreIds on movie update (movieValidation.js)
+    // and replaces the genre set with it.
+    genreIds?: string[];
   };
 }
 export interface CreateMoviePayload {
@@ -527,6 +529,33 @@ export interface FetchPublicMoviesParams {
 export interface PublicMoviesApiResponse {
   movies: MediaItem[];
   totalMovies: number;
+  totalPages: number;
+  currentPage: number;
+  limit: number;
+}
+
+export interface FetchPublicSeriesParams {
+  page?: number;
+  limit?: number;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+// Shape returned by GET /public-series (raw series rows, not MediaItem).
+export interface PublicSeriesListItem {
+  id: string;
+  title: string;
+  description: string | null;
+  posterPath: string | null;
+  numberOfSeasons: number | null;
+  firstAirDate: string | null;
+  status: string;
+  genres: { id: string; name: string }[];
+}
+
+export interface PublicSeriesApiResponse {
+  series: PublicSeriesListItem[];
+  totalSeries: number;
   totalPages: number;
   currentPage: number;
   limit: number;

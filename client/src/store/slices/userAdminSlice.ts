@@ -1,3 +1,4 @@
+import type { ApiError } from '@/lib/apiHelper';
 import {
   AdminUsersApiResponse,
   FetchAdminUsersParams,
@@ -36,24 +37,25 @@ export const fetchAdminUsers = createAsyncThunk<
       console.log('Fetching admin users with params:', params);
       // Convert params to a Record<string, string | number | boolean | null | undefined>
       const queryParams = Object.fromEntries(
-        Object.entries(params).filter(([_, v]) => v != null)
+        Object.entries(params).filter((entry) => entry[1] != null)
       );
       const responseData = await apiGet('/admin/users', {
         params: queryParams,
       }); // اندپوینت GET /admin/users
       if (responseData?.status === 'success' && responseData?.data) {
         // data شامل users و اطلاعات pagination است
-        return responseData.data as AdminUsersApiResponse;
+        return responseData.data as unknown as AdminUsersApiResponse;
       } else {
         throw new Error(
           responseData?.message || 'ساختار پاسخ لیست کاربران نامعتبر است'
         );
       }
-    } catch (error: any) {
-      console.error('Error fetching admin users:', error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error('Error fetching admin users:', apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی لیست کاربران',
-        code: error.code,
+        message: apiError.message || 'خطا در واکشی لیست کاربران',
+        code: apiError.code,
       } as AuthError);
     }
   }
@@ -75,8 +77,9 @@ export const blockUserAdmin = createAsyncThunk<User, BlockUserPayload>( // خر�
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -93,8 +96,9 @@ export const unblockUserAdmin = createAsyncThunk<User, string>( // ورودی: u
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -106,9 +110,10 @@ export const deleteUserAdmin = createAsyncThunk<string, string>( // ورودی: 
     try {
       await apiDelete(`/admin/users/${userId}`);
       return userId; // ID کاربر حذف شده را برگردان
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در حذف کاربر',
+        message: apiError.message || 'خطا در حذف کاربر',
       } as AuthError);
     }
   }
@@ -131,9 +136,10 @@ export const changeUserRoleAdmin = createAsyncThunk<User, ChangeRolePayload>( //
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در تغییر نقش کاربر',
+        message: apiError.message || 'خطا در تغییر نقش کاربر',
       } as AuthError);
     }
   }

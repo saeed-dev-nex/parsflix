@@ -5,6 +5,7 @@ import { getTmdbMovieDetails } from './tmdbService.js';
 import { uploadImageFromUrl } from '../common/cloudinaryService.js'; // اطمینان از مسیر صحیح
 import AppError from '../../utils/AppError.js';
 import cloudinary from '../../config/cloudinary.js';
+import { parsePagination } from '../../utils/pagination.js';
 import streamifier from 'streamifier'; // برای تبدیل بافر به استریم
 // import AppError from '../utils/AppError.js'; // برای خطاهای سفارشی
 
@@ -24,11 +25,13 @@ export const getAllMoviesService = async (
 ) => {
   console.log(`Fetching movies for user ${user.id} with role ${user.role}`);
   try {
-    const skip = (page - 1) * limit;
-    const take = parseInt(limit, 10);
-    if (isNaN(take) || take <= 0) {
-      throw new Error('مقدار limit نامعتبر است.');
-    }
+    // B10: sanitized/clamped pagination (no more 500 on limit=-5 or
+    // page=abc, and limit can no longer be 1000000).
+    const {
+      page: safePage,
+      limit: take,
+      skip,
+    } = parsePagination({ page, limit }, { defaultLimit: 10 });
 
     // فیلدهای مجاز مرتب‌سازی
     const allowedSortFields = [
@@ -93,7 +96,7 @@ export const getAllMoviesService = async (
       movies,
       totalMovies,
       totalPages,
-      currentPage: parseInt(page, 10),
+      currentPage: safePage,
       limit: take,
     };
   } catch (error) {
@@ -111,7 +114,7 @@ export const createMovieService = async (inputData, userId) => {
   const parsedTmdbId = parseInt(tmdbId, 10);
 
   if (isNaN(parsedTmdbId) || parsedTmdbId <= 0) {
-    throw new Error('شناسه TMDB نامعتبر است.');
+    throw new AppError('شناسه TMDB نامعتبر است.', 400);
   }
   console.log(
     `Starting createMovieService for TMDB ID: ${parsedTmdbId} by User ID: ${userId}`
@@ -134,7 +137,7 @@ export const createMovieService = async (inputData, userId) => {
   if (!tmdbDetails) {
     throw new AppError(
       `جزئیات فیلم با شناسه TMDB ${parsedTmdbId} از TMDB دریافت نشد.`,
-      401
+      502
     );
   }
 
@@ -551,7 +554,7 @@ export const updateMovieService = async (movieId, updateData, user) => {
     select: { id: true, addedById: true },
   });
   if (!movie) {
-    throw new Error('فیلم مورد نظر برای آپدیت یافت نشد.');
+    throw new AppError('فیلم مورد نظر برای آپدیت یافت نشد.', 404);
   }
   // 2. Check User alow update this Movie :
   // Note: only if user Role is SuperAdmin Or user is adding this movie can update movie
@@ -559,7 +562,7 @@ export const updateMovieService = async (movieId, updateData, user) => {
     user.role === Role.SUPER_ADMIN ||
     (user.role === Role.ADMIN && movie.addedById === user.id);
   if (!canUpdate) {
-    throw new Error('شما اجازه ویرایش این فیلم را ندارید.'); // 403 Forbidden
+    throw new AppError('شما اجازه ویرایش این فیلم را ندارید.', 403); // 403 Forbidden
   }
   // 3. preparing valid data for Update
   // Note: Fields that come from updateData and are allowed in the schema
@@ -643,7 +646,7 @@ export const updateMovieService = async (movieId, updateData, user) => {
     Object.keys(directUpdateData).length === 0 &&
     Object.keys(relationUpdates).length === 0
   ) {
-    throw new Error('هیچ داده معتبری برای به‌روزرسانی ارائه نشده است.'); // 400
+    throw new AppError('هیچ داده معتبری برای به‌روزرسانی ارائه نشده است.', 400); // 400
   }
   // 4. Movie Updating in dataBase
   console.log(
@@ -720,14 +723,14 @@ export const updateMovieImageService = async (
     select: { id: true, addedById: true },
   });
   if (!movie) {
-    throw new Error('فیلم مورد نظر یافت نشد');
+    throw new AppError('فیلم مورد نظر یافت نشد', 404);
   }
   // 2. check for user Access to update -> admin added movie or super admin
   const canUpdate =
     userRole === Role.SUPER_ADMIN ||
     (userRole === Role.ADMIN && movie.addedById === userId);
   if (!canUpdate) {
-    throw new Error('شما اجازه ویرایش این فیلم را ندارید'); //403
+    throw new AppError('شما اجازه ویرایش این فیلم را ندارید', 403); //403
   }
   // 3. Inside function for upload to cloudinary
   const uploadToCloudinary = (buffer) => {
@@ -810,6 +813,10 @@ export const updateMovieImageService = async (
     return updatedMovie;
   } catch (error) {
     console.error(`Error in updateMovieImageService for ${imageType}:`, error);
+    // B9: this catch used to re-wrap EVERYTHING as 500 — including the
+    // 404/403 AppErrors thrown above, so a forbidden poster upload
+    // surfaced as a server error. Operational errors pass through now.
+    if (error instanceof AppError) throw error;
     throw new AppError(error.message || `خطا در آپلود ${imageType}`, 500); // 500
   }
 };

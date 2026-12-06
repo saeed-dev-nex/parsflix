@@ -1,17 +1,7 @@
 'use client';
 
 import React from 'react';
-import {
-  Card,
-  CardMedia,
-  Typography,
-  Box,
-  IconButton,
-  Stack,
-  Chip,
-  Tooltip,
-  Fade,
-} from '@mui/material';
+import { Card, CardMedia, Typography, Box, IconButton, Stack, Chip, Tooltip } from '@mui/material';
 import PlayCircleFilledWhiteIcon from '@mui/icons-material/PlayCircleFilledWhite'; // آیکن پخش بزرگتر
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
@@ -19,7 +9,7 @@ import FavoriteIcon from '@mui/icons-material/Favorite';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'; // یا InfoIcon
 import { MediaItem } from '@/data/mockData'; // مسیر mockData را اصلاح کنید
 
-interface MediaCardProps {
+export interface MediaCardProps {
   item: MediaItem;
   displayRank?: boolean;
   rank?: number;

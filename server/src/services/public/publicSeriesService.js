@@ -1,6 +1,7 @@
 import prisma from '../../config/db.js';
 import { SeriesStatus, CreditType } from '@prisma/client';
 import AppError from '../../utils/AppError.js';
+import { parsePagination } from '../../utils/pagination.js';
 
 /**
  * Service for get list of series
@@ -28,11 +29,12 @@ export const getPublicSeriesService = async ({
     }`
   );
   try {
-    const skip = (page - 1) * limit;
-    const take = parseInt(limit, 10);
-    if (isNaN(take) || take <= 0) {
-      throw new AppError('مقدار limit نامعتبر است.', 400);
-    }
+    // B10: sanitized/clamped pagination (see utils/pagination.js).
+    const {
+      page: safePage,
+      limit: take,
+      skip,
+    } = parsePagination({ page, limit }, { defaultLimit: 10 });
 
     // فیلدهای مجاز مرتب‌سازی برای سریال
     const allowedSortFields = [
@@ -90,11 +92,13 @@ export const getPublicSeriesService = async ({
       series,
       totalSeries,
       totalPages,
-      currentPage: parseInt(page, 10),
+      currentPage: safePage,
       limit: take,
     };
   } catch (error) {
     console.error('[Public Service] Error fetching public series list:', error);
+    // B9: operational errors must not be re-wrapped as 500.
+    if (error instanceof AppError) throw error;
     throw new AppError('خطا در واکشی لیست سریال‌ها برای نمایش عمومی.', 500);
   }
 };

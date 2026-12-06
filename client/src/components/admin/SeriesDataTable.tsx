@@ -6,23 +6,15 @@ import {
   GridColDef,
   GridPaginationModel,
   GridActionsCellItem,
-  GridRenderCellParams,
   GridToolbar,
+  GridActionsCellItemProps,
 } from '@mui/x-data-grid';
-import {
-  Box,
-  IconButton,
-  Tooltip,
-  Chip,
-  Avatar,
-  Typography,
-  useTheme,
-} from '@mui/material';
+import { Box, Tooltip, Chip, Avatar, Typography } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import TvIcon from '@mui/icons-material/Tv'; // آیکن سریال
-import { SeriesAdminList, User, Role, SeriesStatus } from '@/types'; // تایپ‌های لازم
+import { SeriesAdminList, Role, SeriesStatus } from '@/types'; // تایپ‌های لازم
 import { ChipProps } from '@mui/material';
 
 interface SeriesDataTableProps {
@@ -39,7 +31,7 @@ interface SeriesDataTableProps {
 }
 
 // تایپ ردیف
-interface SeriesRow extends SeriesAdminList {}
+type SeriesRow = SeriesAdminList;
 
 export default function SeriesDataTable({
   seriesList,
@@ -53,7 +45,6 @@ export default function SeriesDataTable({
   currentUserRole,
   currentUserId,
 }: SeriesDataTableProps) {
-  const theme = useTheme();
 
   const columns: GridColDef<SeriesRow>[] = [
     {
@@ -125,7 +116,7 @@ export default function SeriesDataTable({
       width: 120,
       align: 'center',
       headerAlign: 'center',
-      renderCell: (params: GridRenderCellParams<any, SeriesRow>) => {
+      renderCell: (params) => {
         const status = params.row.status;
         let color: ChipProps['color'] = 'default';
         let label = String(status || 'نامشخص');
@@ -281,7 +272,7 @@ export default function SeriesDataTable({
         const canEditDelete =
           currentUserRole === Role.SUPER_ADMIN ||
           (currentUserRole === Role.ADMIN && row.addedBy?.id === currentUserId);
-        let actions = [];
+        const actions: React.ReactElement<GridActionsCellItemProps>[] = [];
 
         if (onView) {
           actions.push(
@@ -355,6 +346,7 @@ export default function SeriesDataTable({
           border: 'none',
           '& .MuiDataGrid-cell': {
             borderColor: 'divider',
+            py: 1.5,
           },
           '& .MuiDataGrid-columnHeaders': {
             bgcolor: 'background.default',
@@ -362,9 +354,6 @@ export default function SeriesDataTable({
             borderColor: 'divider',
           },
           '& .MuiDataGrid-columnHeader': {
-            py: 1.5,
-          },
-          '& .MuiDataGrid-cell': {
             py: 1.5,
           },
           '& .MuiDataGrid-row:hover': {

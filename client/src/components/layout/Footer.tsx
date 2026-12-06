@@ -1,32 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Box,
-  Container,
-  Typography,
-  Grid,
-  Button,
-  Divider,
-  Paper,
-  useTheme,
-  useMediaQuery,
-  IconButton,
-  TextField,
-  InputAdornment,
-} from "@mui/material";
+import { Box, Container, Typography, Button, Divider, useTheme, useMediaQuery, IconButton, TextField, InputAdornment } from "@mui/material";
 import { styled, alpha } from "@mui/material/styles";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
-import SendIcon from "@mui/icons-material/Send";
-import {
-  ArrowCircleLeftOutlined,
-  Instagram,
-  Language,
-  LinkedIn,
-  Send,
-  Telegram,
-  Twitter,
-} from "@mui/icons-material";
+import { ArrowCircleLeftOutlined, Instagram, Language, LinkedIn, Telegram, Twitter } from "@mui/icons-material";
 
 // کانتینر فوتر - هماهنگ با تم
 const FooterContainer = styled(Box)(({ theme }) => ({

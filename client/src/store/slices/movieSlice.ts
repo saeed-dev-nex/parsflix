@@ -1,3 +1,4 @@
+import type { ApiError } from '@/lib/apiHelper';
 import {
   Genre,
   FetchMoviesParams,
@@ -11,12 +12,7 @@ import {
   apiPut,
   apiPutFormData,
 } from '@/lib/apiHelper';
-import {
-  CreateMoviePayload,
-  Movie,
-  MovieAdminList,
-  MovieStatus,
-} from '@/types';
+import { CreateMoviePayload, Movie, MovieAdminList } from '@/types';
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { AuthError } from 'firebase/auth';
 import { RootState } from '../store';
@@ -73,15 +69,16 @@ export const fetchMovies = createAsyncThunk<
       >,
     });
     if (responseData?.status === 'success' && responseData?.data) {
-      return responseData.data as MoviesApiResponse;
+      return responseData.data as unknown as MoviesApiResponse;
     } else {
       throw new Error('Invalid API response structure');
     }
-  } catch (error: any) {
-    console.error('Error fetching movies:', error);
+  } catch (error) {
+  const apiError = error as ApiError;
+    console.error('Error fetching movies:', apiError);
     return rejectWithValue({
-      message: error.message || 'خطا در واکشی فیلم‌ها',
-      code: error.code, // ارسال کد خطا اگر وجود داشت
+      message: apiError.message || 'خطا در واکشی فیلم‌ها',
+      code: apiError.code, // ارسال کد خطا اگر وجود داشت
     } as AuthError);
   }
 });
@@ -112,11 +109,12 @@ export const createMovie = createAsyncThunk<Movie, CreateMoviePayload>(
           responseData?.message || 'ساختار پاسخ ایجاد فیلم نامعتبر است'
         );
       }
-    } catch (error: any) {
-      console.error('Create movie failed:', error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error('Create movie failed:', apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در ایجاد فیلم',
-        code: error.code,
+        message: apiError.message || 'خطا در ایجاد فیلم',
+        code: apiError.code,
       } as AuthError);
     }
   }
@@ -132,11 +130,12 @@ export const deleteMovie = createAsyncThunk<string, string>(
       await apiDelete(`/movies/${movieId}`);
       console.log(`Movie with ID: ${movieId} deleted successfully via API.`);
       return movieId; // ID فیلم حذف شده را برگردان تا در reducer استفاده شود
-    } catch (error: any) {
-      console.error(`Failed to delete movie ${movieId}:`, error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error(`Failed to delete movie ${movieId}:`, apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در حذف فیلم',
-        code: error.code,
+        message: apiError.message || 'خطا در حذف فیلم',
+        code: apiError.code,
       } as AuthError);
     }
   }
@@ -155,10 +154,11 @@ export const fetchMovieById = createAsyncThunk<Movie, string>( // ورودی: mo
           responseData?.message || 'ساختار پاسخ جزئیات فیلم نامعتبر است'
         );
       }
-    } catch (error: any) {
-      console.error(`Error fetching movie ${movieId}:`, error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error(`Error fetching movie ${movieId}:`, apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی جزئیات فیلم',
+        message: apiError.message || 'خطا در واکشی جزئیات فیلم',
       } as AuthError);
     }
   }
@@ -179,10 +179,11 @@ export const updateMovie = createAsyncThunk<Movie, UpdateMoviePayload>( // ور�
           responseData?.message || 'ساختار پاسخ آپدیت فیلم نامعتبر است'
         );
       }
-    } catch (error: any) {
-      console.error(`Error updating movie ${movieId}:`, error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error(`Error updating movie ${movieId}:`, apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در به‌روزرسانی فیلم',
+        message: apiError.message || 'خطا در به‌روزرسانی فیلم',
       } as AuthError);
     }
   }
@@ -192,10 +193,7 @@ export const fetchGenres = createAsyncThunk<Genre[]>( // خروجی: آرایه 
   'movies/fetchGenres', // یا 'genres/fetchGenres' اگر slice جدا دارید
   async (_, { rejectWithValue }) => {
     try {
-      console.log('---------------Fetching all genres----------------');
-
       const responseData = await apiGet('/genres'); // اندپوینت GET /genres
-      console.log(`Genres : ${responseData.data.genres}`);
 
       if (responseData?.status === 'success' && responseData?.data?.genres) {
         return responseData.data.genres as Genre[];
@@ -204,9 +202,10 @@ export const fetchGenres = createAsyncThunk<Genre[]>( // خروجی: آرایه 
           responseData?.message || 'ساختار پاسخ لیست ژانرها نامعتبر است'
         );
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی ژانرها',
+        message: apiError.message || 'خطا در واکشی ژانرها',
       } as AuthError);
     }
   }
@@ -216,9 +215,6 @@ export const fetchGenres = createAsyncThunk<Genre[]>( // خروجی: آرایه 
 interface UploadImagePayload {
   movieId: string;
   file: File;
-}
-interface UploadImageResponse {
-  movie: Movie;
 }
 export const uploadMoviePoster = createAsyncThunk<Movie, UploadImagePayload>(
   'movies/uploadPoster',
@@ -237,9 +233,10 @@ export const uploadMoviePoster = createAsyncThunk<Movie, UploadImagePayload>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در آپلود پوستر',
+        message: apiError.message || 'خطا در آپلود پوستر',
       } as AuthError);
     }
   }
@@ -262,9 +259,10 @@ export const uploadMovieBackdrop = createAsyncThunk<Movie, UploadImagePayload>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در آپلود بک‌دراپ',
+        message: apiError.message || 'خطا در آپلود بک‌دراپ',
       } as AuthError);
     }
   }

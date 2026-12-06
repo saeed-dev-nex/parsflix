@@ -1,10 +1,14 @@
+import type { ApiError } from '@/lib/apiHelper';
 import { apiGet } from '@/lib/apiHelper';
 import {
   AuthError,
   FetchPublicMoviesParams,
+  FetchPublicSeriesParams,
   MediaItem,
   MovieFilterOptions,
   PublicMoviesApiResponse,
+  PublicSeriesApiResponse,
+  PublicSeriesListItem,
 } from '@/types';
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { RootState } from '../store';
@@ -18,6 +22,13 @@ interface PublicContentState {
   totalPages: number;
   currentPage: number;
   limit: number;
+
+  series: PublicSeriesListItem[];
+  totalSeries: number;
+  seriesTotalPages: number;
+  seriesCurrentPage: number;
+  seriesLimit: number;
+  isLoadingSeries: boolean;
 
   isLoadingMovies: boolean;
   isLoadingNewestMovies: boolean;
@@ -34,6 +45,13 @@ const initialState: PublicContentState = {
   totalPages: 0,
   currentPage: 1,
   limit: 20,
+
+  series: [],
+  totalSeries: 0,
+  seriesTotalPages: 0,
+  seriesCurrentPage: 1,
+  seriesLimit: 20,
+  isLoadingSeries: false,
 
   isLoadingMovies: false,
   isLoadingNewestMovies: false,
@@ -61,15 +79,16 @@ export const fetchPublicMovies = createAsyncThunk<
         params: queryParams,
       });
       if (responseData?.status === 'success' && responseData?.data) {
-        return responseData.data as PublicMoviesApiResponse;
+        return responseData.data as unknown as PublicMoviesApiResponse;
       } else {
         throw new Error(
           responseData?.message || 'ساختار پاسخ لیست فیلم‌های عمومی نامعتبر است'
         );
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی لیست فیلم‌های عمومی',
+        message: apiError.message || 'خطا در واکشی لیست فیلم‌های عمومی',
       } as AuthError);
     }
   }
@@ -82,16 +101,17 @@ export const fetchMovieFilterOptions = createAsyncThunk<MovieFilterOptions>(
       // اندپوینت GET /public-movies/filter-options
       const responseData = await apiGet('/public-movies/filter-options');
       if (responseData?.status === 'success' && responseData?.data) {
-        return responseData.data as MovieFilterOptions;
+        return responseData.data as unknown as MovieFilterOptions;
       } else {
         throw new Error(
           responseData?.message ||
             'ساختار پاسخ گزینه‌های فیلتر فیلم نامعتبر است'
         );
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی گزینه‌های فیلتر فیلم',
+        message: apiError.message || 'خطا در واکشی گزینه‌های فیلتر فیلم',
       } as AuthError);
     }
   }
@@ -102,8 +122,9 @@ export const fetchNewestMoviesSlider = createAsyncThunk<MediaItem[], number>(
   async (limit = 10, { rejectWithValue }) => {
     // limit به عنوان پارامتر
     try {
-      // اندپوینت GET /content/newest-movies-slider
-      const responseData = await apiGet('/content/newest-movies-slider', {
+      // B6: the endpoint is GET /public-movies/newest-movies-slider —
+      // '/content/newest-movies-slider' never existed and always 404'd.
+      const responseData = await apiGet('/public-movies/newest-movies-slider', {
         params: { limit },
       });
       if (responseData?.status === 'success' && responseData?.data?.items) {
@@ -114,9 +135,42 @@ export const fetchNewestMoviesSlider = createAsyncThunk<MediaItem[], number>(
             'ساختار پاسخ اسلایدر جدیدترین فیلم‌ها نامعتبر است'
         );
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی اسلایدر جدیدترین فیلم‌ها',
+        message: apiError.message || 'خطا در واکشی اسلایدر جدیدترین فیلم‌ها',
+      } as AuthError);
+    }
+  }
+);
+
+export const fetchPublicSeries = createAsyncThunk<
+  PublicSeriesApiResponse,
+  FetchPublicSeriesParams
+>(
+  'publicContent/fetchSeries',
+  async (params = { page: 1, limit: 20 }, { rejectWithValue }) => {
+    try {
+      const queryParams: Record<
+        string,
+        string | number | boolean | null | undefined
+      > = {
+        ...(params || {}),
+      };
+      const responseData = await apiGet('/public-series', {
+        params: queryParams,
+      });
+      if (responseData?.status === 'success' && responseData?.data) {
+        return responseData.data as unknown as PublicSeriesApiResponse;
+      } else {
+        throw new Error(
+          responseData?.message || 'ساختار پاسخ لیست سریال‌های عمومی نامعتبر است'
+        );
+      }
+    } catch (error) {
+      const apiError = error as ApiError;
+      return rejectWithValue({
+        message: apiError.message || 'خطا در واکشی لیست سریال‌های عمومی',
       } as AuthError);
     }
   }
@@ -131,6 +185,9 @@ const publicContentSlice = createSlice({
     },
     setPublicMoviesCurrentPage: (state, action: PayloadAction<number>) => {
       state.currentPage = action.payload;
+    },
+    setPublicSeriesCurrentPage: (state, action: PayloadAction<number>) => {
+      state.seriesCurrentPage = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -165,6 +222,23 @@ const publicContentSlice = createSlice({
         s.isLoadingMovieFilterOptions = false;
         s.error = a.payload as AuthError;
       })
+      // Fetch Public Series
+      .addCase(fetchPublicSeries.pending, (s) => {
+        s.isLoadingSeries = true;
+        s.error = null;
+      })
+      .addCase(fetchPublicSeries.fulfilled, (s, a) => {
+        s.isLoadingSeries = false;
+        s.series = a.payload.series;
+        s.totalSeries = a.payload.totalSeries;
+        s.seriesTotalPages = a.payload.totalPages;
+        s.seriesCurrentPage = a.payload.currentPage;
+        s.seriesLimit = a.payload.limit;
+      })
+      .addCase(fetchPublicSeries.rejected, (s, a) => {
+        s.isLoadingSeries = false;
+        s.error = a.payload as AuthError;
+      })
       // Fetch Newest Movies Slider
       .addCase(fetchNewestMoviesSlider.pending, (s) => {
         s.isLoadingNewestMovies = true;
@@ -180,8 +254,11 @@ const publicContentSlice = createSlice({
       });
   },
 });
-export const { clearPublicContentError, setPublicMoviesCurrentPage } =
-  publicContentSlice.actions;
+export const {
+  clearPublicContentError,
+  setPublicMoviesCurrentPage,
+  setPublicSeriesCurrentPage,
+} = publicContentSlice.actions;
 export default publicContentSlice.reducer;
 export const selectPublicMovies = (state: RootState) =>
   state.publicContent.movies;
@@ -203,3 +280,13 @@ export const selectIsLoadingNewestSlider = (state: RootState) =>
   state.publicContent.isLoadingNewestMovies;
 export const selectPublicContentError = (state: RootState) =>
   state.publicContent.error;
+export const selectPublicSeries = (state: RootState) =>
+  state.publicContent.series;
+export const selectPublicSeriesPagination = (state: RootState) => ({
+  totalItems: state.publicContent.totalSeries,
+  totalPages: state.publicContent.seriesTotalPages,
+  currentPage: state.publicContent.seriesCurrentPage,
+  itemsPerPage: state.publicContent.seriesLimit,
+});
+export const selectIsLoadingPublicSeries = (state: RootState) =>
+  state.publicContent.isLoadingSeries;

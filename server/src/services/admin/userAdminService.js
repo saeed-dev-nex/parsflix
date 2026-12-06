@@ -1,5 +1,7 @@
 import prisma from '../../config/db.js';
 import { Role, MovieStatus } from '@prisma/client';
+import AppError from '../../utils/AppError.js';
+import { parsePagination } from '../../utils/pagination.js';
 /**
  * Service for get list of users and user details.
  * @module getAllUsersAdminService
@@ -24,9 +26,13 @@ export const getAllUsersAdminService = async (
     { page, limit, sortBy, sortOrder, roleFilter }
   );
   try {
-    const skip = (page - 1) * limit;
-    const take = parseInt(limit, 10);
-    if (isNaN(take) || take <= 0) throw new Error('مقدار limit نامعتبر است.');
+    // B10: sanitized/clamped pagination — limit=0 / page=abc used to
+    // crash Prisma and leak PrismaClientValidationError in development.
+    const {
+      page: safePage,
+      limit: take,
+      skip,
+    } = parsePagination({ page, limit }, { defaultLimit: 10 });
 
     const allowedSortFields = [
       'email',
@@ -60,7 +66,7 @@ export const getAllUsersAdminService = async (
       whereCondition.id = { not: user.id }; // سوپرادمین همه بجز خودش
       console.log('Super Admin view: Fetching relevant roles except self.');
     } else {
-      throw new Error('دسترسی غیر مجاز.'); // 403
+      throw new AppError('دسترسی غیر مجاز.', 403); // 403
     }
     // --- اضافه کردن فیلتر جستجو ---
     if (search && typeof search === 'string' && search.trim() !== '') {
@@ -117,7 +123,7 @@ export const getAllUsersAdminService = async (
       users,
       totalUsers,
       totalPages,
-      currentPage: parseInt(page, 10),
+      currentPage: safePage,
       limit: take,
     };
   } catch (error) {
@@ -151,12 +157,12 @@ export const blockUserService = async (
   });
 
   if (!userToBlock) {
-    throw new Error('کاربر مورد نظر برای مسدود کردن یافت نشد.'); // 404
+    throw new AppError('کاربر مورد نظر برای مسدود کردن یافت نشد.', 404); // 404
   }
 
   // جلوگیری از عملیات روی خود ادمین
   if (userToBlock.id === requestingUser.id) {
-    throw new Error('شما نمی‌توانید حساب کاربری خودتان را مسدود کنید.'); // 400
+    throw new AppError('شما نمی‌توانید حساب کاربری خودتان را مسدود کنید.', 400); // 400
   }
 
   // بررسی دسترسی
@@ -171,8 +177,9 @@ export const blockUserService = async (
   }
 
   if (!canBlock) {
-    throw new Error(
-      `شما اجازه مسدود کردن کاربری با نقش ${userToBlock.role} را ندارید.`
+    throw new AppError(
+      `شما اجازه مسدود کردن کاربری با نقش ${userToBlock.role} را ندارید.`,
+      403
     ); // 403
   }
 
@@ -182,7 +189,7 @@ export const blockUserService = async (
     // می‌توانید خطا برنگردانید و فقط کاربر آپدیت شده را برگردانید یا پیام بدهید
     // return userToBlock; // یا return prisma.user.findUnique... با select کامل
     // یا یک خطای ملایم‌تر:
-    throw new Error('این کاربر قبلاً مسدود شده است.'); // 400
+    throw new AppError('این کاربر قبلاً مسدود شده است.', 400); // 400
   }
 
   // آپدیت وضعیت مسدودیت و دلیل آن
@@ -215,7 +222,7 @@ export const blockUserService = async (
     return blockedUser;
   } catch (error) {
     console.error(`Error blocking user ${userIdToBlock}:`, error);
-    throw new Error('خطا در مسدود کردن کاربر در دیتابیس.'); // 500
+    throw new AppError('خطا در مسدود کردن کاربر در دیتابیس.', 500); // 500
   }
 };
 
@@ -237,12 +244,12 @@ export const unblockUserService = async (userIdToUnblock, requestingUser) => {
   });
 
   if (!userToUnblock) {
-    throw new Error('کاربر مورد نظر یافت نشد.'); /* 404 */
+    throw new AppError('کاربر مورد نظر یافت نشد.', 404); /* 404 */
   }
 
   // جلوگیری از عملیات روی خود
   if (userToUnblock.id === requestingUser.id) {
-    throw new Error('عملیات روی خود کاربر مجاز نیست.'); /* 400 */
+    throw new AppError('عملیات روی خود کاربر مجاز نیست.', 400); /* 400 */
   }
 
   // بررسی دسترسی (مشابه مسدود کردن)
@@ -254,15 +261,16 @@ export const unblockUserService = async (userIdToUnblock, requestingUser) => {
     canUnblock = userToUnblock.role === Role.USER;
   }
   if (!canUnblock) {
-    throw new Error(
-      `شما اجازه رفع مسدودیت کاربری با نقش ${userToUnblock.role} را ندارید.`
+    throw new AppError(
+      `شما اجازه رفع مسدودیت کاربری با نقش ${userToUnblock.role} را ندارید.`,
+      403
     ); /* 403 */
   }
 
   // اگر کاربر مسدود نیست
   if (!userToUnblock.isBlocked) {
     console.log(`User ${userIdToUnblock} is not blocked.`);
-    throw new Error('این کاربر مسدود نیست.'); // 400
+    throw new AppError('این کاربر مسدود نیست.', 400); // 400
   }
 
   // آپدیت برای رفع مسدودیت
@@ -294,7 +302,7 @@ export const unblockUserService = async (userIdToUnblock, requestingUser) => {
     return unblockedUser;
   } catch (error) {
     console.error(`Error unblocking user ${userIdToUnblock}:`, error);
-    throw new Error('خطا در رفع مسدودیت کاربر در دیتابیس.'); // 500
+    throw new AppError('خطا در رفع مسدودیت کاربر در دیتابیس.', 500); // 500
   }
 };
 
@@ -320,12 +328,12 @@ export const deleteUserAdminService = async (
   });
 
   if (!userToDelete) {
-    throw new Error('کاربر مورد نظر برای حذف یافت نشد.'); // 404
+    throw new AppError('کاربر مورد نظر برای حذف یافت نشد.', 404); // 404
   }
 
   // جلوگیری از حذف خود
   if (userToDelete.id === requestingUser.id) {
-    throw new Error('شما نمی‌توانید حساب کاربری خودتان را حذف کنید.'); // 400
+    throw new AppError('شما نمی‌توانید حساب کاربری خودتان را حذف کنید.', 400); // 400
   }
 
   // بررسی دسترسی
@@ -340,8 +348,9 @@ export const deleteUserAdminService = async (
   }
 
   if (!canDelete) {
-    throw new Error(
-      `شما اجازه حذف کاربری با نقش ${userToDelete.role} را ندارید.`
+    throw new AppError(
+      `شما اجازه حذف کاربری با نقش ${userToDelete.role} را ندارید.`,
+      403
     ); // 403
   }
 
@@ -383,7 +392,7 @@ export const changeUserRoleAdminService = async (
 
   // اطمینان از اینکه نقش جدید معتبر است (برای جلوگیری از تبدیل به سوپرادمین)
   if (newRole !== Role.USER && newRole !== Role.ADMIN) {
-    throw new Error('نقش جدید انتخاب شده نامعتبر است.'); // 400
+    throw new AppError('نقش جدید انتخاب شده نامعتبر است.', 400); // 400
   }
 
   // یافتن کاربر هدف
@@ -392,20 +401,20 @@ export const changeUserRoleAdminService = async (
     select: { id: true, role: true },
   });
   if (!userToChange) {
-    throw new Error('کاربر مورد نظر یافت نشد.'); /* 404 */
+    throw new AppError('کاربر مورد نظر یافت نشد.', 404); /* 404 */
   }
 
   // سوپرادمین نمی‌تواند نقش خودش را تغییر دهد
   if (userToChange.id === requestingUser.id) {
-    throw new Error('شما نمی‌توانید نقش خودتان را تغییر دهید.'); // 400
+    throw new AppError('شما نمی‌توانید نقش خودتان را تغییر دهید.', 400); // 400
   }
   // سوپرادمین نمی‌تواند نقش سوپرادمین دیگری را تغییر دهد
   if (userToChange.role === Role.SUPER_ADMIN) {
-    throw new Error('شما نمی‌توانید نقش یک سوپرادمین دیگر را تغییر دهید.'); // 403
+    throw new AppError('شما نمی‌توانید نقش یک سوپرادمین دیگر را تغییر دهید.', 403); // 403
   }
   // اگر نقش فعلی با نقش جدید یکی بود
   if (userToChange.role === newRole) {
-    throw new Error(`کاربر در حال حاضر نقش ${newRole} را دارد.`); // 400
+    throw new AppError(`کاربر در حال حاضر نقش ${newRole} را دارد.`, 400); // 400
   }
 
   // آپدیت نقش
@@ -433,6 +442,6 @@ export const changeUserRoleAdminService = async (
     return updatedUser;
   } catch (error) {
     console.error(`Error changing role for user ${userIdToChange}:`, error);
-    throw new Error('خطا در تغییر نقش کاربر.'); // 500
+    throw new AppError('خطا در تغییر نقش کاربر.', 500); // 500
   }
 };

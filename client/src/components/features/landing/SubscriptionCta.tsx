@@ -1,5 +1,5 @@
 'use client';
-import React, { SetStateAction, useState } from 'react';
+import React, { SetStateAction } from 'react';
 import {
   TextField,
   Button,
@@ -11,9 +11,6 @@ import {
   Paper,
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import { Dispatch } from 'react';
 import { ArrowForward } from '@mui/icons-material';
@@ -70,7 +67,7 @@ const GetStartedButton = styled(Button)(({ theme }) => ({
 }));
 
 // استایل برای بخش پشت زمینه
-const BackgroundGradient = styled(Box)(({ theme }) => ({
+const BackgroundGradient = styled(Box)(() => ({
   position: 'absolute',
   top: 0,
   left: 0,
@@ -137,12 +134,10 @@ interface SubscriptionCtaProps {
 const SubscriptionCta: React.FC<SubscriptionCtaProps> = ({
   setEmail,
   email,
-  isCheckingEmail,
   handleSubmit,
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const isTablet = useMediaQuery(theme.breakpoints.down('md'));
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(e.target.value);

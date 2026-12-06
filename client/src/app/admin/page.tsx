@@ -2,31 +2,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import {
-  Grid,
-  Card,
-  CardContent,
-  Typography,
-  Box,
-  Icon,
-  Skeleton,
-  Chip,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Fade,
-  Alert,
-  CircularProgress,
-  List,
-  ListItem,
-  ListItemText,
-  Tabs,
-  Tab,
-} from '@mui/material';
+import { Grid, Card, CardContent, Typography, Box, Fade, Alert, CircularProgress, List, ListItem, ListItemText, Tabs, Tab } from '@mui/material';
 import MovieIcon from '@mui/icons-material/Movie';
 import TvIcon from '@mui/icons-material/Tv';
 import PeopleIcon from '@mui/icons-material/People';
@@ -46,14 +22,9 @@ import {
   selectRecentUsers,
 } from '@/store/slices/dashboardSlice';
 import { selectCurrentUser } from '@/store/slices/authSlice';
-import {
-  AdminPanelSettings,
-  PendingActions,
-  SupervisorAccount,
-} from '@mui/icons-material';
+import { AdminPanelSettings, PendingActions } from '@mui/icons-material';
 import { Role } from '@/types';
 import Link from 'next/link';
-import LinearProgress from '@mui/material/LinearProgress';
 import StatCard from '@/components/admin/Dashboard/StatsCard';
 
 export default function AdminDashboardPage() {
@@ -181,7 +152,7 @@ export default function AdminDashboardPage() {
         <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
           <StatCard
             title='سریال‌های در انتظار تایید'
-            value={stats?.pendingSeriescCount || '0'}
+            value={stats?.pendingSeriesCount || '0'}
             icon={<PendingActions />}
             color='#ef5350'
             isLoading={isLoadingStats}

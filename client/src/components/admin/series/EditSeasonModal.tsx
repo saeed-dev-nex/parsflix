@@ -1,27 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useRef, ChangeEvent } from 'react';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  CircularProgress,
-  Box,
-  Grid,
-  Avatar,
-  Typography,
-  Alert,
-  Snackbar,
-} from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, CircularProgress, Box, Grid, Typography, Alert } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
-import SaveIcon from '@mui/icons-material/Save';
 import ImageIcon from '@mui/icons-material/Image';
 import { useDispatch, useSelector } from 'react-redux';
-import { AppDispatch, RootState } from '@/store/store';
+import { AppDispatch } from '@/store/store';
 import {
   updateSeason,
   uploadSeasonPoster,
@@ -32,7 +16,7 @@ import {
   selectSeasonError,
   selectSeasonSuccessMessage,
 } from '@/store/slices/seasonSlice'; // <-- از seasonSlice
-import { Season, UpdateSeasonData, AuthError } from '@/types';
+import { Season, UpdateSeasonData } from '@/types';
 import { clearSeriesSuccessMessage } from '@/store/slices/seriesSlice';
 import { selectMovieIsLoadingDetails } from '@/store/slices/movieSlice';
 
@@ -129,7 +113,7 @@ export default function EditSeasonModal({
         uploadSeasonPoster({ seasonId: seasonData.id, file })
       ).unwrap();
       // پیام موفقیت از useEffect بالا می آید
-    } catch (err) {
+    } catch {
       setPosterPreview(seasonData.posterPath || null); // برگرداندن پیش‌نمایش
       // پیام خطا از useEffect بالا می آید
     }
@@ -158,7 +142,7 @@ export default function EditSeasonModal({
       ).unwrap();
       onSuccess(); // بستن مودال و نمایش پیام در والد
       // onClose(); // نیاز نیست چون onSuccess مودال را می‌بندد
-    } catch (err) {
+    } catch {
       // خطا در Snackbar نمایش داده می‌شود
     }
   };

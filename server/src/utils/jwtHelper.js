@@ -9,7 +9,7 @@ import 'dotenv/config'; // اطمینان از بارگذاری .env
 export function generateToken(payload) {
   // خواندن مستقیم از process.env در داخل تابع
   const currentSecret = process.env.JWT_SECRET;
-  const currentExpiresIn = process.env.JWT_EXPIRES_IN || '30d'; // مقدار پیش‌فرض
+  const currentExpiresIn = process.env.JWT_EXPIRES_IN || '7d'; // مقدار پیش‌فرض (S7: از ۳۰ روز به ۷ روز کاهش یافت؛ توکن دزدیده‌شده پنجره سوءاستفاده کوتاه‌تری دارد)
 
   if (!currentSecret) {
     console.error(

@@ -1,12 +1,7 @@
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import type { ApiError } from '@/lib/apiHelper';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiPut, apiPutFormData } from '@/lib/apiHelper';
-import {
-  Episode,
-  AuthError,
-  UpdateEpisodeData,
-  UpdateEpisodeThunkPayload,
-  UploadEpisodeStillThunkPayload,
-} from '@/types'; // تایپ‌های لازم
+import { Episode, AuthError, UpdateEpisodeThunkPayload, UploadEpisodeStillThunkPayload } from '@/types'; // تایپ‌های لازم
 import { RootState } from '../store';
 
 // --- State ---
@@ -47,10 +42,11 @@ export const updateEpisode = createAsyncThunk<
           responseData?.message || 'ساختار پاسخ آپدیت قسمت نامعتبر است'
         );
       }
-    } catch (error: any) {
-      console.error(`[Thunk] Error updating episode ${episodeId}:`, error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error(`[Thunk] Error updating episode ${episodeId}:`, apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در به‌روزرسانی قسمت',
+        message: apiError.message || 'خطا در به‌روزرسانی قسمت',
       } as AuthError);
     }
   }
@@ -78,13 +74,14 @@ export const uploadEpisodeStill = createAsyncThunk<
           responseData?.message || 'ساختار پاسخ آپلود عکس صحنه نامعتبر است'
         );
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       console.error(
         `[Thunk] Error uploading still for episode ${episodeId}:`,
         error
       );
       return rejectWithValue({
-        message: error.message || 'خطا در آپلود عکس صحنه قسمت',
+        message: apiError.message || 'خطا در آپلود عکس صحنه قسمت',
       } as AuthError);
     }
   }
@@ -110,7 +107,7 @@ const episodeSlice = createSlice({
         state.error = null;
         state.successMessage = null;
       })
-      .addCase(updateEpisode.fulfilled, (state, action) => {
+      .addCase(updateEpisode.fulfilled, (state) => {
         state.isLoadingUpdate = false;
         state.successMessage = 'اطلاعات قسمت به‌روز شد.';
       })
@@ -125,7 +122,7 @@ const episodeSlice = createSlice({
         state.error = null;
         state.successMessage = null;
       })
-      .addCase(uploadEpisodeStill.fulfilled, (state, action) => {
+      .addCase(uploadEpisodeStill.fulfilled, (state) => {
         state.isLoadingStillUpload = false;
         state.successMessage = 'عکس صحنه قسمت آپلود شد.';
       })

@@ -1,3 +1,4 @@
+import type { ApiError } from '@/lib/apiHelper';
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import {
   apiDelete,
@@ -73,16 +74,17 @@ export const fetchSeries = createAsyncThunk<
         >,
       }); // اندپوینت GET /series
       if (responseData?.status === 'success' && responseData?.data) {
-        return responseData.data as SeriesApiResponse;
+        return responseData.data as unknown as SeriesApiResponse;
       } else {
         throw new Error(
           responseData?.message || 'ساختار پاسخ لیست سریال‌ها نامعتبر است'
         );
       }
-    } catch (error: any) {
-      console.error('Error fetching series:', error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error('Error fetching series:', apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در واکشی سریال‌ها',
+        message: apiError.message || 'خطا در واکشی سریال‌ها',
       } as AuthError);
     }
   }
@@ -117,11 +119,12 @@ export const createSeries = createAsyncThunk<Series, CreateSeriesPayload>(
           responseData?.message || 'ساختار پاسخ ایجاد سریال نامعتبر است'
         );
       }
-    } catch (error: any) {
-      console.error('[Thunk] Create series failed:', error);
+    } catch (error) {
+  const apiError = error as ApiError;
+      console.error('[Thunk] Create series failed:', apiError);
       return rejectWithValue({
-        message: error.message || 'خطا در ایجاد سریال',
-        code: error.code, // کد خطای سفارشی (اگر وجود داشت)
+        message: apiError.message || 'خطا در ایجاد سریال',
+        code: apiError.code, // کد خطای سفارشی (اگر وجود داشت)
       } as AuthError);
     }
   }
@@ -142,8 +145,9 @@ export const fetchSeriesById = createAsyncThunk<Series, string>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -159,8 +163,9 @@ export const updateSeries = createAsyncThunk<Series, UpdateSeriesPayload>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -172,8 +177,9 @@ export const deleteSeries = createAsyncThunk<string, string>( // ورودی و �
     try {
       await apiDelete(`/series/${seriesId}`); // اندپوینت DELETE /series/:id
       return seriesId;
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -190,8 +196,9 @@ export const fetchGenres = createAsyncThunk<Genre[]>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -220,9 +227,10 @@ export const uploadSeriesPoster = createAsyncThunk<
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در آپلود پوستر سریال',
+        message: apiError.message || 'خطا در آپلود پوستر سریال',
       } as AuthError);
     }
   }
@@ -246,9 +254,10 @@ export const uploadSeriesBackdrop = createAsyncThunk<
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
+    } catch (error) {
+  const apiError = error as ApiError;
       return rejectWithValue({
-        message: error.message || 'خطا در آپلود بک‌دراپ سریال',
+        message: apiError.message || 'خطا در آپلود بک‌دراپ سریال',
       } as AuthError);
     }
   }

@@ -1,12 +1,7 @@
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import type { ApiError } from '@/lib/apiHelper';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiPut, apiPutFormData } from '@/lib/apiHelper';
-import {
-  Season,
-  AuthError,
-  UpdateSeasonData,
-  UpdateSeasonThunkPayload,
-  UploadSeasonPosterThunkPayload,
-} from '@/types';
+import { Season, AuthError, UpdateSeasonThunkPayload, UploadSeasonPosterThunkPayload } from '@/types';
 import { RootState } from '../store';
 
 // --- State ---
@@ -36,8 +31,9 @@ export const updateSeason = createAsyncThunk<Season, UpdateSeasonThunkPayload>(
       } else {
         throw new Error(responseData?.message || '...');
       }
-    } catch (error: any) {
-      return rejectWithValue({ message: error.message || '...' } as AuthError);
+    } catch (error) {
+  const apiError = error as ApiError;
+      return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
   }
 );
@@ -59,8 +55,9 @@ export const uploadSeasonPoster = createAsyncThunk<
     } else {
       throw new Error(responseData?.message || '...');
     }
-  } catch (error: any) {
-    return rejectWithValue({ message: error.message || '...' } as AuthError);
+  } catch (error) {
+  const apiError = error as ApiError;
+    return rejectWithValue({ message: apiError.message || '...' } as AuthError);
   }
 });
 
@@ -84,7 +81,7 @@ const seasonSlice = createSlice({
         state.error = null;
         state.successMessage = null;
       })
-      .addCase(updateSeason.fulfilled, (state, action) => {
+      .addCase(updateSeason.fulfilled, (state) => {
         state.isLoadingUpdate = false;
         state.successMessage = 'اطلاعات فصل به‌روز شد.';
       })
@@ -98,7 +95,7 @@ const seasonSlice = createSlice({
         state.error = null;
         state.successMessage = null;
       })
-      .addCase(uploadSeasonPoster.fulfilled, (state, action) => {
+      .addCase(uploadSeasonPoster.fulfilled, (state) => {
         state.isLoadingPosterUpload = false;
         state.successMessage = 'پوستر فصل آپلود شد.';
       })

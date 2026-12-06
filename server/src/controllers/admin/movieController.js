@@ -7,6 +7,7 @@ import {
   updateMovieService,
 } from '../../services/admin/movieService.js';
 import { searchTmdbMovies } from '../../services/admin/tmdbService.js';
+import AppError from '../../utils/AppError.js';
 
 /*=============================================*/
 /*            Get all Movie Controller         */
@@ -73,7 +74,7 @@ export const createMovieController = async (req, res, next) => {
     const userId = req.user?.id;
     if (!userId) {
       // این نباید رخ دهد چون protect اجرا شده
-      throw new Error('خطای داخلی: شناسه کاربر ادمین یافت نشد.');
+      throw new AppError('خطای داخلی: شناسه کاربر ادمین یافت نشد.', 500);
     }
     const newMovie = await createMovieService(inputData, userId);
     console.log('createMovieService finished successfully.');

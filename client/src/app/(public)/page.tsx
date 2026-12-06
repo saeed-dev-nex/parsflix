@@ -1,4 +1,5 @@
 'use client';
+import type { ApiError } from '@/lib/apiHelper';
 import LoggedInHomePage from '@/components/features/home/LoggedInHomePage';
 import { Box, CircularProgress } from '@mui/material'; // برای استایل پس زمینه احتمالی
 import LandingPage from '@/components/features/landing/LandingPage';
@@ -7,8 +8,8 @@ import {
   selectAuthIsLoading,
   selectCurrentUser,
 } from '@/store/slices/authSlice';
-import { AuthError, User } from '@/types';
-import { AppDispatch, RootState } from '@/store/store';
+import { AuthError } from '@/types';
+import { AppDispatch } from '@/store/store';
 import {
   clearHomepageError,
   fetchFeaturedItem,
@@ -69,7 +70,7 @@ export default function HomePage() {
   const isLoadingUpcomingSeries = useSelector(selectIsLoadingUpcomingSeries);
 
   const [isCheckingEmail, setIsCheckingEmail] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
   const homepageError = useSelector(selectHomepageError);
 
   // --- واکشی داده‌ها هنگام mount شدن کامپوننت ---
@@ -118,11 +119,14 @@ export default function HomePage() {
       if (responseData?.status === 'success' && responseData?.data) {
         const {
           exists,
-          isActivated,
           isBlocked,
           email: checkedEmail,
-        } = responseData.data;
-        console.log('[LandingPage] Check email response:', responseData.data);
+        } = responseData.data as {
+          exists?: boolean;
+          isActivated?: boolean;
+          isBlocked?: boolean;
+          email?: string;
+        };
 
         if (isBlocked) {
           // اگر کاربر مسدود است، یک پیام خطا نمایش بده و هدایت نکن
@@ -136,10 +140,10 @@ export default function HomePage() {
         if (exists) {
           // اگر کاربر وجود دارد (و مسدود نیست)، به صفحه ورود هدایت کن
           // می‌توانید ایمیل را هم به عنوان query param بفرستید
-          router.push(`/login?email=${encodeURIComponent(checkedEmail)}`);
+          router.push(`/login?email=${encodeURIComponent(checkedEmail || email)}`);
         } else {
           // اگر کاربر وجود ندارد، به صفحه ثبت‌نام هدایت کن
-          router.push(`/signup?email=${encodeURIComponent(checkedEmail)}`);
+          router.push(`/signup?email=${encodeURIComponent(checkedEmail || email)}`);
         }
         // setIsLoading(false) در اینجا لازم نیست چون کاربر هدایت می‌شود
       } else {
@@ -148,8 +152,9 @@ export default function HomePage() {
           responseData?.message || 'پاسخ نامعتبر از سرور دریافت شد.'
         );
       }
-    } catch (err: any) {
-      console.error('[LandingPage] Error checking email:', err);
+    } catch (err) {
+  const apiError = err as ApiError;
+      console.error('[LandingPage] Error checking email:', apiError);
       const apiErr = err as AuthError; // تایپ خطا از apiHelper
       setError(
         apiErr.message || 'خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.'
@@ -184,7 +189,6 @@ export default function HomePage() {
     );
   } else {
     // کاربر وارد شده است: نمایش صفحه اصلی داشبورد
-    const userWithStringId = { ...currentUser, id: String(currentUser.id) };
     if (!featuredItem) return null;
 
     return (
@@ -197,7 +201,7 @@ export default function HomePage() {
         isLoadingTrendingMovies={isLoadingTrending}
         isLoadingRecommendedShows={isLoadingRecommended}
         isLoadingFeatured={isLoadingFeatured}
-        homepageError={homepageError}
+        homepageError={homepageError?.message ?? null}
         top10Movies={top10Movies}
         top10Series={top10Series}
         isLoadingTopMovies={isLoadingTopMovies}

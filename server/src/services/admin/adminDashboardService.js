@@ -1,6 +1,7 @@
 import { MovieStatus, Role, SeriesStatus } from '@prisma/client';
 import Prisma from '../../config/db.js';
 import prisma from '../../config/db.js';
+import AppError from '../../utils/AppError.js';
 
 /**
  * @description This function calculates various statistics for the admin dashboard.
@@ -59,7 +60,7 @@ export const getDashboardStatsService = async (user) => {
         where: { status: SeriesStatus.PENDING, addedById: userId },
       });
     } else {
-      throw new Error('دسترسی غیرمجاز برای دریافت آمار.');
+      throw new AppError('دسترسی غیرمجاز برای دریافت آمار.', 403);
     }
     // Execute all promises in parallel
     const [
@@ -72,7 +73,7 @@ export const getDashboardStatsService = async (user) => {
       userCountNormal,
       userCountAdmin,
       PendingMovieCount,
-      pendingSeriescCount,
+      pendingSeriesCount,
     ] = await Promise.all([
       totalMovieCountPromise,
       totalSeriesCountPromise,
@@ -94,7 +95,7 @@ export const getDashboardStatsService = async (user) => {
       publishedMovieCount: PublishedMovieCount,
       PublishedSeriesCount: PublishedSeriesCount,
       pendingMovieCount: PendingMovieCount,
-      pendingSeriescCount: pendingSeriescCount,
+      pendingSeriesCount: pendingSeriesCount,
       userCountNormal,
     };
     // Add spacific stats  super admin
@@ -106,7 +107,8 @@ export const getDashboardStatsService = async (user) => {
     return stats;
   } catch (error) {
     console.error('Error calculating dashboard stats:', error);
-    throw new Error('خطا در محاسبه آمار داشبورد.');
+    if (error instanceof AppError) throw error;
+    throw new AppError('خطا در محاسبه آمار داشبورد.', 500);
   }
 };
 
@@ -184,6 +186,6 @@ export const getRecentActivitiesService = async (user) => {
     return { recentUsers, recentMovies, recentSeries };
   } catch (error) {
     console.error('Error fetching recent activities:', error);
-    throw new Error('خطا در دریافت فعالیت‌های اخیر.');
+    throw new AppError('خطا در دریافت فعالیت‌های اخیر.', 500);
   }
 };

@@ -19,16 +19,20 @@ import {
 } from '../../validations/seriesValidation.js';
 
 const router = express.Router();
-// روت‌های جدید آپلود عکس (قبل از restrictTo کلی)
+// S6: these upload routes are registered BEFORE the global restrictTo
+// below, so they carried only `protect` — a plain logged-in user could
+// reach them. Add the same role restriction their siblings have.
 router.put(
   '/:id/poster',
   protect,
+  restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('posterImage'),
   uploadSeriesPosterController
 );
 router.put(
   '/:id/backdrop',
   protect,
+  restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('backdropImage'),
   uploadSeriesBackdropController
 );
