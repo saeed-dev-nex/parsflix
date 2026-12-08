@@ -1,17 +1,17 @@
 import express from 'express';
-import { protect, optionalAuth } from '../middlewares/authMiddleware.js';
-import { validate } from '../middlewares/validationMiddleware.js';
+import { protect, optionalAuth } from '../../middlewares/authMiddleware.js';
+import { validate } from '../../middlewares/validationMiddleware.js';
 import {
   createCommentSchema,
   rateSchema,
-} from '../validations/communityValidation.js';
+} from '../../validations/communityValidation.js';
 import {
   listCommentsController,
   createCommentController,
   deleteCommentController,
   getRatingSummaryController,
   rateController,
-} from '../controllers/community/communityController.js';
+} from '../../controllers/community/communityController.js';
 
 const router = express.Router();
 
