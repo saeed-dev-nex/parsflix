@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 import AppError from '../../utils/AppError.js';
 import cloudinary from '../../config/cloudinary.js';
 import streamifier from 'streamifier';
+import logger from '../../utils/logger.js';
 
 /**
  * سرویس برای آپدیت اطلاعات پایه یک قسمت
@@ -12,7 +13,7 @@ import streamifier from 'streamifier';
  * @returns {Promise<object>} - قسمت آپدیت شده
  */
 export const updateEpisodeService = async (episodeId, updateData, user) => {
-  console.log(`Admin ${user.id} attempting to update episode ${episodeId}`);
+  logger.debug(`Admin ${user.id} attempting to update episode ${episodeId}`);
 
   // ۱. پیدا کردن قسمت و سریال/فصل والد برای بررسی دسترسی
   const episode = await prisma.episode.findUnique({
@@ -53,7 +54,7 @@ export const updateEpisodeService = async (episodeId, updateData, user) => {
   }
 
   // ۴. آپدیت قسمت
-  console.log(`Updating episode ${episodeId} with data:`, dataToUpdate);
+  logger.debug(`Updating episode ${episodeId} with data:`, dataToUpdate);
   try {
     const updatedEpisode = await prisma.episode.update({
       where: { id: episodeId },
@@ -69,10 +70,10 @@ export const updateEpisodeService = async (episodeId, updateData, user) => {
         stillPath: true,
       },
     });
-    console.log(`Episode ${episodeId} updated successfully.`);
+    logger.debug(`Episode ${episodeId} updated successfully.`);
     return updatedEpisode;
   } catch (error) {
-    console.error(`Error updating episode ${episodeId}:`, error);
+    logger.error(`Error updating episode ${episodeId}:`, error);
     throw new AppError('خطا در به‌روزرسانی قسمت.', 500);
   }
 };
@@ -91,7 +92,7 @@ export const updateEpisodeStillService = async (
   userRole,
   fileObject
 ) => {
-  console.log(
+  logger.debug(
     `[Update Episode Still] Attempting for Episode ID: ${episodeId} by User: ${userId} (Role: ${userRole})`
   );
 
@@ -142,7 +143,7 @@ export const updateEpisodeStillService = async (
       // ساخت یک public_id یکتا برای بازنویسی عکس قبلی قسمت (اگر وجود داشت)
       const public_id = `series_${episode.season.series.tmdbId}_s${episode.seasonNumber}_e${episode.episodeNumber}_still`;
 
-      console.log(
+      logger.debug(
         `[Update Episode Still] Uploading to Cloudinary. Folder: ${folder}, Public ID: ${public_id}`
       );
 
@@ -151,12 +152,12 @@ export const updateEpisodeStillService = async (
           folder: folder,
           public_id: public_id,
           overwrite: true, // اگر فایلی با همین public_id بود، بازنویسی کن
-          // resource_type: 'auto' // شناسایی خودکار نوع فایل
+          resource_type: 'image',
         },
         (error, result) => {
-          console.log('--- Cloudinary Episode Still Callback Executed ---');
-          console.log('Cloudinary Error:', JSON.stringify(error, null, 2));
-          console.log('Cloudinary Result:', JSON.stringify(result, null, 2));
+          logger.debug('--- Cloudinary Episode Still Callback Executed ---');
+          logger.debug('Cloudinary Error:', JSON.stringify(error, null, 2));
+          logger.debug('Cloudinary Result:', JSON.stringify(result, null, 2));
 
           if (error) {
             return reject(
@@ -179,7 +180,7 @@ export const updateEpisodeStillService = async (
       );
 
       uploadStream.on('error', (streamError) => {
-        console.error(
+        logger.error(
           '!!! Cloudinary raw stream error event (Episode Still):',
           streamError
         );
@@ -202,7 +203,7 @@ export const updateEpisodeStillService = async (
   try {
     const uploadResult = await uploadToCloudinary(fileObject.buffer);
     const newImageUrl = uploadResult.secure_url; // URL امن عکس از کلودیناری
-    console.log(
+    logger.debug(
       `[Update Episode Still] Still image uploaded to Cloudinary: ${newImageUrl}`
     );
 
@@ -223,12 +224,12 @@ export const updateEpisodeStillService = async (
         seasonId: true, // برای اینکه کلاینت بداند کدام فصل آپدیت شده
       },
     });
-    console.log(
+    logger.debug(
       `[Update Episode Still] Episode ${episodeId} stillPath updated in DB.`
     );
     return updatedEpisode;
   } catch (error) {
-    console.error(
+    logger.error(
       `[Update Episode Still] Error during service execution:`,
       error
     );

@@ -1,9 +1,10 @@
+import logger from '../utils/logger.js';
 // server/src/middlewares/errorMiddleware.js
 const errorHandler = (err, req, res, next) => {
   err.statusCode = err.statusCode || 500;
   err.status = err.status || 'error';
 
-  console.error('ERROR caught by errorHandler:', err);
+  logger.error('ERROR caught by errorHandler:', err);
 
   // B25: framework-level errors get clean, API-shaped responses — the raw
   // body-parser 413 used to leak its internals (expected/limit/type).
@@ -29,6 +30,22 @@ const errorHandler = (err, req, res, next) => {
         err.code === 'LIMIT_FILE_SIZE'
           ? 'حجم فایل بیش از حد مجاز (۵ مگابایت) است.'
           : 'خطا در آپلود فایل.',
+    });
+  }
+
+  // Prisma unique-constraint races (two parallel creates of the same
+  // genre/person/tag) used to surface as unhandled 500s. They are client
+  // conflicts; a missing record on update/delete is a 404.
+  if (err.code === 'P2002') {
+    return res.status(409).json({
+      status: 'fail',
+      message: 'رکوردی با این مشخصات از قبل وجود دارد.',
+    });
+  }
+  if (err.code === 'P2025') {
+    return res.status(404).json({
+      status: 'fail',
+      message: 'رکورد مورد نظر یافت نشد.',
     });
   }
 
@@ -68,7 +85,7 @@ const errorHandler = (err, req, res, next) => {
   }
 
   // در غیر این صورت، خطای برنامه‌نویسی یا ناشناخته است
-  console.error('PROGRAMMING OR UNKNOWN ERROR 💥', err);
+  logger.error('PROGRAMMING OR UNKNOWN ERROR 💥', err);
   return res.status(500).json({
     status: 'error',
     message: 'مشکلی در سرور رخ داده است!',

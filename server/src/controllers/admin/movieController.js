@@ -8,6 +8,7 @@ import {
 } from '../../services/admin/movieService.js';
 import { searchTmdbMovies } from '../../services/admin/tmdbService.js';
 import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 /*=============================================*/
 /*            Get all Movie Controller         */
@@ -18,14 +19,18 @@ export const getAllMoviesController = async (req, res, next) => {
     const {
       page = 1,
       limit = 10,
-      sortedBy = 'createdAt',
       sortOrder = 'desc',
     } = req.query;
+    // The service (and the client) call this `sortBy`; the controller used
+    // to read/pass `sortedBy`, so the requested sort was silently dropped
+    // and the list always fell back to the default. Accept the legacy
+    // `sortedBy` spelling as an alias.
+    const sortBy = req.query.sortBy || req.query.sortedBy || 'createdAt';
     const user = req.user;
     const result = await getAllMoviesService(user, {
       page,
       limit,
-      sortedBy,
+      sortBy,
       sortOrder,
     });
     res.status(200).json({
@@ -67,24 +72,24 @@ export const searchTmdbController = async (req, res, next) => {
 /*        TMDB movie Create controller         */
 /*=============================================*/
 export const createMovieController = async (req, res, next) => {
-  console.log('--- Entered createMovieController ---');
+  logger.debug('--- Entered createMovieController ---');
   try {
     const inputData = req.body;
-    console.log('Received input data:', inputData);
+    logger.debug('Received input data:', inputData);
     const userId = req.user?.id;
     if (!userId) {
       // این نباید رخ دهد چون protect اجرا شده
       throw new AppError('خطای داخلی: شناسه کاربر ادمین یافت نشد.', 500);
     }
     const newMovie = await createMovieService(inputData, userId);
-    console.log('createMovieService finished successfully.');
+    logger.debug('createMovieService finished successfully.');
     res.status(201).json({
       status: 'success',
       message: 'فیلم با موفقیت ایجاد شد.',
       data: { movie: newMovie },
     });
   } catch (error) {
-    console.log('createMovieService finished successfully.');
+    logger.error('createMovieService failed:', error);
     next(error);
   }
 };
@@ -93,7 +98,7 @@ export const createMovieController = async (req, res, next) => {
 /*        TMDB movie delete controller         */
 /*=============================================*/
 export const deleteMovieController = async (req, res, next) => {
-  console.log(`--- Entered deleteMovieController for ID: ${req.params.id} ---`);
+  logger.debug(`--- Entered deleteMovieController for ID: ${req.params.id} ---`);
   try {
     const movieId = req.params.id;
     const user = req.user; //get from protection middleware
@@ -103,13 +108,13 @@ export const deleteMovieController = async (req, res, next) => {
       return next(error);
     }
     await deleteMovieService(movieId, user);
-    res.status(204).json({
+    res.status(200).json({
       status: 'success',
       data: null,
       message: 'فیلم با موفقیت حذف شد',
     });
   } catch (error) {
-    console.error('!!! Error in deleteMovieController:', error);
+    logger.error('!!! Error in deleteMovieController:', error);
     next(error); // ارسال خطا به errorHandler
   }
 };
@@ -117,7 +122,7 @@ export const deleteMovieController = async (req, res, next) => {
 /*  get movie detail By MovieId controller     */
 /*=============================================*/
 export const getMovieByIdController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered getMovieByIdController for ID: ${req.params.id} ---`
   );
   try {
@@ -138,7 +143,7 @@ export const getMovieByIdController = async (req, res, next) => {
 /*          Update movie controller            */
 /*=============================================*/
 export const updateMovieController = async (req, res, next) => {
-  console.log(`--- Entered updateMovieController for ID: ${req.params.id} ---`);
+  logger.debug(`--- Entered updateMovieController for ID: ${req.params.id} ---`);
   try {
     const movieId = req.params.id;
     const updateData = req.body; // داده‌های جدید از بدنه درخواست
@@ -171,7 +176,7 @@ export const updateMovieController = async (req, res, next) => {
 /*      Update Poster movie controller         */
 /*=============================================*/
 export const updateMoviePosterController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered updateMoviePosterController for ID: ${req.params.id} ---`
   );
   try {
@@ -210,7 +215,7 @@ export const updateMoviePosterController = async (req, res, next) => {
 /*      Update backdrop movie controller       */
 /*=============================================*/
 export const updateMovieBackdropController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered updateMovieBackdropController for ID: ${req.params.id} ---`
   );
   try {

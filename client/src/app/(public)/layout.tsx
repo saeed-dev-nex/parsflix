@@ -10,10 +10,9 @@ export default function PublicLayout({
   return (
     <div>
       <Header />
-      <main>
-        {children}
-        <Footer />
-      </main>
+      <main>{children}</main>
+      {/* فوتر بیرون از <main> رندر می‌شود تا لندمارک‌های صفحه درست باشند */}
+      <Footer />
     </div>
   );
 }

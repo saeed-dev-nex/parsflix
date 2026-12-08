@@ -1,9 +1,33 @@
+import { logger } from '@/lib/logger';
 // client/src/store/slices/profileSlice.ts
 import type { ApiError } from '@/lib/apiHelper';
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { apiPut, apiPutFormData } from '@/lib/apiHelper';
-import { User, AuthError, UpdateUserProfilePayload } from '@/types'; // تایپ‌های لازم
+import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import { apiDelete, apiGet, apiPost, apiPut, apiPutFormData } from '@/lib/apiHelper';
+import {
+  User,
+  AuthError,
+  UpdateUserProfilePayload,
+  MediaItem,
+  PublicSeriesListItem,
+} from '@/types'; // تایپ‌های لازم
 import { RootState } from '../store';
+
+// --- Favorites ---
+export type FavoriteType = 'movie' | 'series' | 'actor';
+
+export interface FavoriteActor {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+}
+
+export interface FavoritesData {
+  movies: MediaItem[];
+  series: PublicSeriesListItem[];
+  actors: FavoriteActor[];
+}
+
+const emptyFavorites: FavoritesData = { movies: [], series: [], actors: [] };
 
 // --- State ---
 interface ProfileState {
@@ -11,6 +35,11 @@ interface ProfileState {
   isLoadingImageUpload: boolean; // لودینگ آپدیت عکس
   error: AuthError | null;
   successMessage: string | null;
+  favorites: FavoritesData;
+  favoriteMovieIds: string[];
+  favoriteSeriesIds: string[];
+  favoriteActorIds: string[];
+  isLoadingFavorites: boolean;
 }
 
 const initialState: ProfileState = {
@@ -18,6 +47,11 @@ const initialState: ProfileState = {
   isLoadingImageUpload: false,
   error: null,
   successMessage: null,
+  favorites: emptyFavorites,
+  favoriteMovieIds: [],
+  favoriteSeriesIds: [],
+  favoriteActorIds: [],
+  isLoadingFavorites: false,
 };
 
 // --- Thunks ---
@@ -29,7 +63,7 @@ export const updateUserProfile = createAsyncThunk<
   UpdateUserProfilePayload['updateData']
 >('profile/updateProfile', async (updateData, { rejectWithValue }) => {
   try {
-    console.log('Updating profile with data:', updateData);
+    logger.debug('Updating profile with data:', updateData);
     // اندپوینت آپدیت پروفایل کاربر فعلی (متفاوت از فیلم)
     const responseData = await apiPut(`/users/profile`, updateData);
 
@@ -42,7 +76,7 @@ export const updateUserProfile = createAsyncThunk<
     }
   } catch (error) {
   const apiError = error as ApiError;
-    console.error('Update profile failed:', apiError);
+    logger.error('Update profile failed:', apiError);
     return rejectWithValue({
       message: apiError.message || 'خطا در به‌روزرسانی پروفایل',
     } as AuthError);
@@ -57,7 +91,7 @@ export const uploadProfilePicture = createAsyncThunk<User, File>( // ورودی 
     const formData = new FormData();
     formData.append('profilePicture', file); // نام فیلد مطابق با سرور (باید تعریف شود)
     try {
-      console.log('Uploading user profile picture...');
+      logger.debug('Uploading user profile picture...');
       // اندپوینت آپدیت عکس پروفایل کاربر فعلی (متفاوت از فیلم)
       const responseData = await apiPutFormData(
         `/users/profile/picture`,
@@ -73,9 +107,72 @@ export const uploadProfilePicture = createAsyncThunk<User, File>( // ورودی 
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Profile picture upload failed:', apiError);
+      logger.error('Profile picture upload failed:', apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در آپلود عکس پروفایل',
+      } as AuthError);
+    }
+  }
+);
+
+// --- Favorite Thunks ---
+
+// واکشی همه علاقه‌مندی‌های کاربر (فیلم، سریال، بازیگر)
+export const fetchFavorites = createAsyncThunk<FavoritesData>(
+  'profile/fetchFavorites',
+  async (_, { rejectWithValue }) => {
+    try {
+      const responseData = await apiGet('/users/favorites');
+      if (responseData?.status === 'success' && responseData?.data) {
+        const data = responseData.data as unknown as Partial<FavoritesData>;
+        return {
+          movies: data.movies ?? [],
+          series: data.series ?? [],
+          actors: data.actors ?? [],
+        };
+      }
+      throw new Error(
+        responseData?.message || 'خطا در ساختار پاسخ علاقه‌مندی‌ها'
+      );
+    } catch (error) {
+      const apiError = error as ApiError;
+      return rejectWithValue({
+        message: apiError.message || 'خطا در واکشی علاقه‌مندی‌ها',
+      } as AuthError);
+    }
+  }
+);
+
+// افزودن به علاقه‌مندی‌ها؛ بعد از موفقیت، لیست برای همگام‌سازی دوباره خوانده می‌شود
+export const addFavorite = createAsyncThunk<
+  void,
+  { type: FavoriteType; id: string }
+>('profile/addFavorite', async ({ type, id }, { dispatch, rejectWithValue }) => {
+  try {
+    await apiPost(`/users/favorites/${type}/${id}`, {});
+    dispatch(fetchFavorites());
+  } catch (error) {
+    const apiError = error as ApiError;
+    return rejectWithValue({
+      message: apiError.message || 'خطا در افزودن به علاقه‌مندی‌ها',
+    } as AuthError);
+  }
+});
+
+// حذف از علاقه‌مندی‌ها
+export const removeFavorite = createAsyncThunk<
+  void,
+  { type: FavoriteType; id: string }
+>(
+  'profile/removeFavorite',
+  async ({ type, id }, { dispatch, rejectWithValue }) => {
+    try {
+      await apiDelete(`/users/favorites/${type}/${id}`);
+      dispatch(fetchFavorites());
+    } catch (error) {
+      const apiError = error as ApiError;
+      return rejectWithValue({
+        message: apiError.message || 'خطا در حذف از علاقه‌مندی‌ها',
       } as AuthError);
     }
   }
@@ -91,6 +188,12 @@ const profileSlice = createSlice({
     },
     clearProfileSuccessMessage: (state) => {
       state.successMessage = null;
+    },
+    clearFavorites: (state) => {
+      state.favorites = emptyFavorites;
+      state.favoriteMovieIds = [];
+      state.favoriteSeriesIds = [];
+      state.favoriteActorIds = [];
     },
   },
   extraReducers: (builder) => {
@@ -123,12 +226,68 @@ const profileSlice = createSlice({
       .addCase(uploadProfilePicture.rejected, (state, action) => {
         state.isLoadingImageUpload = false;
         state.error = action.payload as AuthError;
+      })
+
+      // Favorites
+      .addCase(fetchFavorites.pending, (state) => {
+        state.isLoadingFavorites = true;
+      })
+      .addCase(
+        fetchFavorites.fulfilled,
+        (state, action: PayloadAction<FavoritesData>) => {
+          state.isLoadingFavorites = false;
+          state.favorites = action.payload;
+          state.favoriteMovieIds = action.payload.movies.map((m) => m.id);
+          state.favoriteSeriesIds = action.payload.series.map((s) => s.id);
+          state.favoriteActorIds = action.payload.actors.map((a) => a.id);
+        }
+      )
+      .addCase(fetchFavorites.rejected, (state) => {
+        state.isLoadingFavorites = false;
+      })
+      // افزودن/حذف علاقه‌مندی به‌صورت خوش‌بینانه روی ست شناسه‌ها اعمال
+      // می‌شود تا دکمه لایک کارت بدون مکث واکنش نشان دهد؛ لیست کامل با
+      // fetchFavorites پس از آن همگام می‌شود.
+      .addCase(addFavorite.pending, (state, action) => {
+        const { type, id } = action.meta.arg;
+        const list =
+          type === 'movie'
+            ? state.favoriteMovieIds
+            : type === 'series'
+              ? state.favoriteSeriesIds
+              : state.favoriteActorIds;
+        if (!list.includes(id)) list.push(id);
+      })
+      .addCase(removeFavorite.pending, (state, action) => {
+        const { type, id } = action.meta.arg;
+        if (type === 'movie') {
+          state.favoriteMovieIds = state.favoriteMovieIds.filter(
+            (x) => x !== id
+          );
+          state.favorites.movies = state.favorites.movies.filter(
+            (x) => x.id !== id
+          );
+        } else if (type === 'series') {
+          state.favoriteSeriesIds = state.favoriteSeriesIds.filter(
+            (x) => x !== id
+          );
+          state.favorites.series = state.favorites.series.filter(
+            (x) => x.id !== id
+          );
+        } else {
+          state.favoriteActorIds = state.favoriteActorIds.filter(
+            (x) => x !== id
+          );
+          state.favorites.actors = state.favorites.actors.filter(
+            (x) => x.id !== id
+          );
+        }
       });
   },
 });
 
 // --- Exports ---
-export const { clearProfileError, clearProfileSuccessMessage } =
+export const { clearProfileError, clearProfileSuccessMessage, clearFavorites } =
   profileSlice.actions;
 export default profileSlice.reducer;
 
@@ -140,3 +299,12 @@ export const selectProfileIsLoadingImageUpload = (state: RootState) =>
 export const selectProfileError = (state: RootState) => state.profile.error;
 export const selectProfileSuccessMessage = (state: RootState) =>
   state.profile.successMessage;
+export const selectFavorites = (state: RootState) => state.profile.favorites;
+export const selectIsLoadingFavorites = (state: RootState) =>
+  state.profile.isLoadingFavorites;
+export const selectFavoriteMovieIds = (state: RootState) =>
+  state.profile.favoriteMovieIds;
+export const selectFavoriteSeriesIds = (state: RootState) =>
+  state.profile.favoriteSeriesIds;
+export const selectFavoriteActorIds = (state: RootState) =>
+  state.profile.favoriteActorIds;

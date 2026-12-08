@@ -6,7 +6,14 @@ import {
   getNewestMoviesSliderController,
 } from '../../controllers/public/publicMovieController.js';
 
+import {
+  publicSearchRateLimiter,
+  publicCacheHeaders,
+} from '../../middlewares/rateLimitMiddleware.js';
+
 const router = express.Router();
+router.use(publicCacheHeaders);
+router.use(publicSearchRateLimiter);
 
 // این روت‌ها عمومی هستند و نیازی به احراز هویت ادمین ندارند
 router.get('/', getPublicMoviesList);

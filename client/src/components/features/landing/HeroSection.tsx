@@ -103,7 +103,10 @@ const ProgressBar = styled(Box)<{ active: string; progress: number }>(
     width: '60px', // اندازه ثابت ممکن است بماند
     height: '2px',
     backgroundColor: alpha(theme.palette.common.white, 0.2),
-    borderRadius: theme.shape.borderRadius * 2, // کمی گردتر
+    borderRadius:
+      typeof theme.shape.borderRadius === 'number'
+        ? theme.shape.borderRadius * 2
+        : theme.shape.borderRadius, // کمی گردتر
     position: 'relative',
     overflow: 'hidden',
     // نوار پیشرفت داخلی
@@ -120,7 +123,10 @@ const ProgressBar = styled(Box)<{ active: string; progress: number }>(
           ? theme.palette.common.white
           : alpha(theme.palette.common.white, 0.5),
       transition: 'width 0.1s linear', // انیمیشن ممکن است در RTL نیاز به تنظیم داشته باشد
-      borderRadius: theme.shape.borderRadius * 2,
+      borderRadius:
+      typeof theme.shape.borderRadius === 'number'
+        ? theme.shape.borderRadius * 2
+        : theme.shape.borderRadius,
     },
   })
 );

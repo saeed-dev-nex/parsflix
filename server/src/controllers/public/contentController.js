@@ -8,6 +8,7 @@ import {
   getUpcomingSeriesService,
   getUpcomingMoviesService,
 } from '../../services/public/contentService.js'; // مسیر صحیح
+import logger from '../../utils/logger.js';
 
 export const getHeroSliderItemsController = async (req, res, next) => {
   try {
@@ -92,7 +93,7 @@ export const getUpcomingSeriesController = async (req, res, next) => {
 
 export const getUpcomingMoviesController = async (req, res, next) => {
   try {
-    console.log('-------------- Begin upcoming movies controller ------------');
+    logger.debug('-------------- Begin upcoming movies controller ------------');
 
     const { limit, page } = req.query;
     const options = {};
@@ -100,7 +101,7 @@ export const getUpcomingMoviesController = async (req, res, next) => {
     if (page) options.page = parseInt(page, 10);
 
     const upcomingMovies = await getUpcomingMoviesService(options);
-    console.log(
+    logger.debug(
       `This is response get from upcoming movies service : [${upcomingMovies}]`
     );
 

@@ -2,7 +2,7 @@
 'use client';
 
 import React, { SetStateAction, Dispatch } from 'react';
-import { Box } from '@mui/material';
+import { Alert, Box, Container } from '@mui/material';
 import HeroSection from './HeroSection';
 import TrendingSection from './TrendingSection';
 import FeaturesSection from './FeaturesSection';
@@ -17,6 +17,7 @@ interface landingPageProps {
   setEmail: Dispatch<SetStateAction<string>>;
   handleSubmit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
   isCheckingEmail: boolean;
+  error?: string | null;
   top10Movies: MediaItem[];
   isLoadingTop10Movies: boolean;
 }
@@ -28,11 +29,17 @@ const LandingPage = ({
   setEmail,
   email,
   isCheckingEmail,
+  error,
   top10Movies,
   isLoadingTop10Movies,
 }: landingPageProps) => {
   return (
     <Box sx={{ bgcolor: '#141414', minHeight: '100vh', color: 'white' }}>
+      {error && (
+        <Container maxWidth='md' sx={{ pt: 3 }}>
+          <Alert severity='error'>{error}</Alert>
+        </Container>
+      )}
       <HeroSection
         items={heroItems}
         isLoading={isLoadingHero}

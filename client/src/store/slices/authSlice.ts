@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import type { ApiError } from '@/lib/apiHelper';
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { apiPost } from './../../lib/apiHelper';
@@ -35,18 +36,24 @@ interface ActivationCredentials {
 export interface AuthError {
   message: string;
   code?: string; // کدهای اختصاصی مثل ACTIVATION_PENDING, ACTIVATION_RESENT
+  status?: number; // کد وضعیت HTTP (برای تشخیص 401 مهمان در checkAuthStatus)
 }
 
 interface AuthState {
   user: User | null;
+  // لودینگ اکشن‌های کاربر (ورود، ثبت‌نام، خروج و...) — جدا از بوت اولیه
   isLoading: boolean;
+  // فقط هنگام بررسی اولیه نشست (checkAuthStatus) true است؛ Backdrop
+  // تمام‌صفحه فقط برای همین وضعیت نمایش داده می‌شود.
+  isInitializing: boolean;
   error: AuthError | null; // تغییر تایپ خطا
   activationMessage: string | null; // برای نمایش پیام موفقیت فعال‌سازی
 }
 
 const initialState: AuthState = {
   user: null,
-  isLoading: true,
+  isLoading: false,
+  isInitializing: true,
   error: null,
   activationMessage: null,
 };
@@ -57,11 +64,11 @@ const initialState: AuthState = {
 
 export const checkAuthStatus = createAsyncThunk(
   'auth/checkAuthStatus',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, signal }) => {
     try {
       // TODO: Replace with actual API call to check auth status
       // 1. call api
-      const responseData = await apiGet('/auth/me');
+      const responseData = await apiGet('/auth/me', { signal });
       // 2. check if responseData is Success or not
       if (responseData?.status === 'success' && responseData?.data?.user) {
         return responseData.data.user as User;
@@ -70,9 +77,9 @@ export const checkAuthStatus = createAsyncThunk(
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Error checking auth status:', apiError.message);
       return rejectWithValue({
         message: apiError.message || 'خطا در دریافت اطلاعات کاربر',
+        status: apiError.status,
       } as AuthError);
     }
   }
@@ -99,7 +106,7 @@ export const loginUser = createAsyncThunk(
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Login failed:', apiError);
+      logger.error('Login failed:', apiError);
       const errorData = apiError.data as { code?: string } | undefined;
       const errorCode = errorData?.code || apiError.code;
       const errorMessage = apiError.message || 'خطا در ورود به سیستم';
@@ -133,7 +140,7 @@ export const signupUser = createAsyncThunk<
     }
   } catch (error) {
   const apiError = error as ApiError;
-    console.error('Signup failed:', apiError);
+    logger.error('Signup failed:', apiError);
     return rejectWithValue({
       message: apiError.message || 'خطا در ثبت نام',
     } as AuthError);
@@ -149,7 +156,7 @@ export const logoutUser = createAsyncThunk(
       return true;
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Logout failed:', apiError);
+      logger.error('Logout failed:', apiError);
       return rejectWithValue(apiError.message || 'Logout failed');
     }
   }
@@ -169,7 +176,7 @@ export const activationUserAccount = createAsyncThunk<
     }
   } catch (error) {
   const apiError = error as ApiError;
-    console.error('activation failed:', apiError);
+    logger.error('activation failed:', apiError);
     return rejectWithValue({
       message: apiError.message || 'خطلا در ثبت نام',
     } as AuthError);
@@ -188,7 +195,7 @@ export const signInWithGoogle = createAsyncThunk<User, string>(
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('signInWithGoogle failed:', apiError);
+      logger.error('signInWithGoogle failed:', apiError);
       return rejectWithValue({
         message: apiError.message || 'خطلا در ورود با گوگل',
       } as AuthError);
@@ -210,7 +217,7 @@ export const resendActivationCode = createAsyncThunk<string, string>(
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Resend activation code failed:', apiError);
+      logger.error('Resend activation code failed:', apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در ارسال کد فعالسازی جدید',
       } as AuthError);
@@ -236,7 +243,7 @@ const authSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(checkAuthStatus.pending, (state) => {
-        state.isLoading = true;
+        state.isInitializing = true;
         state.error = null;
         state.activationMessage = null;
       })
@@ -245,13 +252,17 @@ const authSlice = createSlice({
         checkAuthStatus.fulfilled,
         (state, action: PayloadAction<User>) => {
           state.user = action.payload;
-          state.isLoading = false;
+          state.isInitializing = false;
         }
       )
       .addCase(checkAuthStatus.rejected, (state, action) => {
         state.user = null;
-        state.isLoading = false;
-        state.error = action.payload as AuthError;
+        state.isInitializing = false;
+        const payload = action.payload as AuthError | undefined;
+        // مهمان بودن خطا نیست: پاسخ 401 یعنی فقط نشست فعالی وجود ندارد،
+        // پس state.error نباید پر شود.
+        state.error =
+          payload && payload.status !== 401 ? payload : null;
       })
       .addCase(loginUser.pending, (state) => {
         state.isLoading = true;
@@ -391,5 +402,7 @@ export const selectAuthError = (state: RootState): AuthError | null =>
   state.auth.error || null;
 export const selectAuthIsLoading = (state: RootState): boolean =>
   state.auth.isLoading;
+export const selectAuthIsInitializing = (state: RootState): boolean =>
+  state.auth.isInitializing;
 export const selectActivationMessage = (state: RootState): string | null =>
   state.auth.activationMessage;

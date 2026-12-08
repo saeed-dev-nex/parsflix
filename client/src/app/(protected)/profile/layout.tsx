@@ -28,12 +28,12 @@ export default function ProfileLayout({
     setMobileOpen(!mobileOpen);
   };
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh", bgColor: "#14141414" }}>
+    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "#141414" }}>
       <CssBaseline />
       <AppBar
         position='fixed'
         sx={{
-          width: { md: `calc(100%-${drawerWidth}px)` },
+          width: { md: `calc(100% - ${drawerWidth}px)` },
           ml: { md: `${drawerWidth}px` },
           bgcolor: "rgba(20,20,20,0.85)",
           backdropFilter: "blur(10px)",
@@ -49,7 +49,7 @@ export default function ProfileLayout({
         <Toolbar>
           <IconButton
             color='inherit'
-            aria-label='open drawer'
+            aria-label='باز کردن منو'
             edge='start'
             sx={{
               mr: 2,

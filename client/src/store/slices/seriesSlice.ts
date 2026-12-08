@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import type { ApiError } from '@/lib/apiHelper';
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import {
@@ -66,7 +67,7 @@ export const fetchSeries = createAsyncThunk<
   'series/fetchSeries',
   async (params = { page: 1, limit: 10 }, { rejectWithValue }) => {
     try {
-      console.log('Fetching series with params:', params);
+      logger.debug('Fetching series with params:', params);
       const responseData = await apiGet('/series', {
         params: params as Record<
           string,
@@ -82,7 +83,7 @@ export const fetchSeries = createAsyncThunk<
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Error fetching series:', apiError);
+      logger.error('Error fetching series:', apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در واکشی سریال‌ها',
       } as AuthError);
@@ -99,19 +100,19 @@ export const createSeries = createAsyncThunk<Series, CreateSeriesPayload>(
   'seriesAdmin/createSeries', // <-- نام اکشن تایپ
   async (seriesData, { rejectWithValue }) => {
     try {
-      console.log('[Thunk] Dispatching createSeries with data:', seriesData);
+      logger.debug('[Thunk] Dispatching createSeries with data:', seriesData);
       // ارسال درخواست POST به اندپوینت /series سرور
       const responseData = await apiPost('/series', seriesData);
 
       if (responseData?.status === 'success' && responseData?.data?.series) {
-        console.log(
+        logger.debug(
           '[Thunk] Server successfully created series:',
           responseData.data.series
         );
         // برگرداندن آبجکت کامل سریال ایجاد شده
         return responseData.data.series as Series;
       } else {
-        console.error(
+        logger.error(
           '[Thunk] Invalid response structure after creating series:',
           responseData
         );
@@ -121,7 +122,7 @@ export const createSeries = createAsyncThunk<Series, CreateSeriesPayload>(
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('[Thunk] Create series failed:', apiError);
+      logger.error('[Thunk] Create series failed:', apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در ایجاد سریال',
         code: apiError.code, // کد خطای سفارشی (اگر وجود داشت)
@@ -135,11 +136,11 @@ export const fetchSeriesById = createAsyncThunk<Series, string>(
   'seriesAdmin/fetchById',
   async (seriesId, { rejectWithValue }) => {
     try {
-      console.log('------------- get series By ID -------------');
+      logger.debug('------------- get series By ID -------------');
 
       const responseData = await apiGet(`/series/${seriesId}`); // اندپوینت GET /series/:id (باید در سرور باشد)
 
-      console.log('🚀 ~ responseData:', responseData);
+      logger.debug('🚀 ~ responseData:', responseData);
       if (responseData?.status === 'success' && responseData?.data?.series) {
         return responseData.data.series as Series;
       } else {
@@ -321,7 +322,7 @@ const seriesSlice = createSlice({
           // سریال جدید را به ابتدای لیست اضافه می‌کنیم (یا روش دیگر: لیست را دوباره fetch کنیم)
           state.seriesList.unshift(action.payload as SeriesAdminList); // Cast به نوع لیست
           state.totalSeries += 1; // افزایش تعداد کل
-          console.log('Series added to state:', action.payload);
+          logger.debug('Series added to state:', action.payload);
           state.processingMessage = null;
         }
       )

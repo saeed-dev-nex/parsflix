@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 import "dotenv/config";
+import logger from '../utils/logger.js';
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -8,7 +9,7 @@ cloudinary.config({
   secure: true,
 });
 
-console.log(
+logger.debug(
   "Cloudinary Configured:",
   cloudinary.config()?.cloud_name ? "OK" : "Failed/Check Env Vars"
 );

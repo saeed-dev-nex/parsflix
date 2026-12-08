@@ -10,7 +10,7 @@ import { Box, Typography, IconButton } from '@mui/material';
 import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore';
 import NavigateNextIcon from '@mui/icons-material/NavigateNext';
 import MediaCard, { MediaCardProps } from '../cards/MediaCard'; // کامپوننت کارت
-import { MediaItem } from '@/data/mockData';
+import { MediaItem } from '@/types';
 
 interface ContentCarouselProps {
   title: string;

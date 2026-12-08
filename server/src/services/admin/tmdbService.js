@@ -1,18 +1,22 @@
 import axios from 'axios';
 import AppError from '../../utils/AppError.js';
 import 'dotenv/config';
+import logger from '../../utils/logger.js';
 
 const tmdbApiKey = process.env.TMDB_API_KEY;
 const tmdbBaseUrl = 'https://api.themoviedb.org/3';
 
 if (!tmdbApiKey) {
-  console.warn(
+  logger.warn(
     'TMDB_API_KEY is not set in the environment variables. Please set it to use TMDB API.'
   );
 }
 
 const tmdbApi = axios.create({
   baseURL: tmdbBaseUrl,
+  // No timeout existed: a hung TMDB connection held the admin's import
+  // request open indefinitely.
+  timeout: 12000,
   params: {
     api_key: tmdbApiKey,
     language: 'fa-IR',
@@ -27,17 +31,17 @@ const tmdbApi = axios.create({
 export const getTmdbMovieDetails = async (tmdbId) => {
   if (!tmdbApiKey) throw new AppError('TMDB API Key not configured.', 500);
   try {
-    console.log(`Fetching TMDB details for ID: ${tmdbId}`);
+    logger.debug(`Fetching TMDB details for ID: ${tmdbId}`);
     const response = await tmdbApi.get(`/movie/${tmdbId}`, {
       params: {
         append_to_response: 'credits,videos,images', // دریافت عوامل، ویدئوها و تصاویر اضافی
         include_image_language: 'en,null', // سعی کن عکس انگلیسی یا بدون زبان را هم بگیری
       },
     });
-    console.log(`Successfully fetched TMDB details for ID: ${tmdbId}`);
+    logger.debug(`Successfully fetched TMDB details for ID: ${tmdbId}`);
     return response.data; // شامل details, credits, videos, images
   } catch (error) {
-    console.error(
+    logger.error(
       `Error fetching TMDB details for ID ${tmdbId}:`,
       error.response?.data || error.message
     );
@@ -63,7 +67,7 @@ export const searchTmdbMovies = async (query, page = 1) => {
     throw new AppError('عبارت جستجو نمی تواند خالی باشد!', 400);
   }
   try {
-    console.log(`Searching TMDB for query: "${query}", page: ${page}`);
+    logger.debug(`Searching TMDB for query: "${query}", page: ${page}`);
     const response = await tmdbApi.get('/search/movie', {
       params: {
         query: query.trim(), // حذف فاصله های اضافی
@@ -71,7 +75,7 @@ export const searchTmdbMovies = async (query, page = 1) => {
         include_adult: false, // برای جلوگیری از نتایج بزرگسال
       },
     });
-    console.log(
+    logger.debug(
       `Found <span class="math-inline">\{response\.data?\.total\_results \|\| 0\} results for "</span>{query}"`
     );
     const filteredResults = response.data.results.map((movie) => ({
@@ -88,7 +92,7 @@ export const searchTmdbMovies = async (query, page = 1) => {
       total_results: response.data.total_results,
     };
   } catch (error) {
-    console.error(
+    logger.error(
       `Error searching TMDB for query "${query}":`,
       error.response?.data || error.message
     );
@@ -110,7 +114,7 @@ export const searchTmdbSeries = async (query, page = 1) => {
     throw new AppError('عبارت جستجو نمی تواند خالی باشد!', 400);
   }
   try {
-    console.log(`Searching TMDB for query: "${query}", page: ${page}`);
+    logger.debug(`Searching TMDB for query: "${query}", page: ${page}`);
     const response = await tmdbApi.get('/search/tv', {
       params: {
         query: query.trim(), // حذف فاصله های اضافی
@@ -118,7 +122,7 @@ export const searchTmdbSeries = async (query, page = 1) => {
         include_adult: false, // برای جلوگیری از نتایج بزرگسال
       },
     });
-    console.log(
+    logger.debug(
       `Found <span class="math-inline">\{response\.data?\.total\_results \|\| 0\} results for "</span>{query}"`
     );
     const filteredResults = response.data.results.map((series) => ({
@@ -135,7 +139,7 @@ export const searchTmdbSeries = async (query, page = 1) => {
       total_results: response.data.total_results,
     };
   } catch (error) {
-    console.error(
+    logger.error(
       `Error searching TMDB for query "${query}":`,
       error.response?.data || error.message
     );
@@ -157,17 +161,17 @@ export const getTmdbSeriesDetails = async (tmdbId) => {
     throw new AppError('شناسه TMDB نامعتبر است.', 400);
   }
   try {
-    console.log(`Workspace TMDB Series details for ID: ${tmdbId}`);
+    logger.debug(`Workspace TMDB Series details for ID: ${tmdbId}`);
     const response = await tmdbApi.get(`/tv/${tmdbId}`, {
       params: {
         append_to_response: 'credits,videos,images', // دریافت عوامل، ویدئوها و تصاویر اضافی
         include_image_language: 'en,null', // سعی کن عکس انگلیسی یا بدون زبان را هم بگیری
       },
     });
-    console.log(`Successfully fetched TMDB series details for ID: ${tmdbId}`);
+    logger.debug(`Successfully fetched TMDB series details for ID: ${tmdbId}`);
     return response.data; // شامل details, credits, videos, images
   } catch (error) {
-    console.error(
+    logger.error(
       `Error fetching TMDB series details for ID ${tmdbId}:`,
       error.response?.data || error.message
     );
@@ -210,7 +214,7 @@ export const getTmdbSeasonDetails = async (seriesTmdbId, seasonNumber) => {
   }
 
   try {
-    console.log(
+    logger.debug(
       `Workspaceing TMDB season details for Series ID: ${seriesTmdbId}, Season: ${seasonNumber}`
     );
     // 3. Send request to TMDB series season endpoint
@@ -223,7 +227,7 @@ export const getTmdbSeasonDetails = async (seriesTmdbId, seasonNumber) => {
         },
       }
     );
-    console.log(
+    logger.debug(
       `Successfully fetched TMDB season ${seasonNumber} details for Series ID: ${seriesTmdbId}`
     );
 
@@ -232,7 +236,7 @@ export const getTmdbSeasonDetails = async (seriesTmdbId, seasonNumber) => {
     return response.data;
   } catch (error) {
     // 5. Error handling
-    console.error(
+    logger.error(
       `Error fetching TMDB season details for Series ID ${seriesTmdbId}, Season ${seasonNumber}:`,
       error.response?.data || error.message
     );

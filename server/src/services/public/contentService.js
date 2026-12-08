@@ -2,6 +2,7 @@ import prisma from '../../config/db.js';
 import { MovieStatus, SeriesStatus } from '@prisma/client';
 import AppError from '../../utils/AppError.js';
 import { parsePagination } from '../../utils/pagination.js';
+import logger from '../../utils/logger.js';
 /**
  * Convert Movie/Episode to MediaItem of client side
  * @param {*} item
@@ -62,7 +63,7 @@ export const mapToMediaItem = (item, type) => {
  *  @returns {Promise<MediaItem[]>}
  */
 export const getHeroSliderItemsService = async () => {
-  console.log('[ContentService] Fetching hero slider items...');
+  logger.debug('[ContentService] Fetching hero slider items...');
   try {
     const moviesPromise = prisma.movie.findMany({
       where: {
@@ -118,7 +119,7 @@ export const getHeroSliderItemsService = async () => {
       .sort((a, b) => (b.releaseYear || 0) - (a.releaseYear || 0)) // overall sorting
       .slice(0, 5);
 
-    console.log(`[ContentService] Found ${heroItems.length} hero items.`);
+    logger.debug(`[ContentService] Found ${heroItems.length} hero items.`);
     return heroItems;
   } catch (error) {
     /* ... handle error with AppError ... */ throw new AppError(
@@ -141,7 +142,7 @@ export const getHeroSliderItemsService = async () => {
  */
 
 export const getTrendingMoviesService = async (limit = 10) => {
-  console.log('[ContentService] Fetching trending movies...');
+  logger.debug('[ContentService] Fetching trending movies...');
   try {
     const { take } = parsePagination({ limit }, { defaultLimit: 10 });
     const movies = await prisma.movie.findMany({
@@ -174,7 +175,7 @@ export const getTrendingMoviesService = async (limit = 10) => {
 };
 
 export const getRecommendedShowsService = async (limit = 10) => {
-  console.log('[ContentService] Fetching recommended shows...');
+  logger.debug('[ContentService] Fetching recommended shows...');
   try {
     const { take } = parsePagination({ limit }, { defaultLimit: 10 });
     const series = await prisma.series.findMany({
@@ -210,7 +211,7 @@ export const getRecommendedShowsService = async (limit = 10) => {
  * دریافت آیتم ویژه (مثال: آخرین فیلم مهم اضافه شده)
  */
 export const getFeaturedItemService = async () => {
-  console.log('[ContentService] Fetching featured item...');
+  logger.debug('[ContentService] Fetching featured item...');
   try {
     const movie = await prisma.movie.findFirst({
       // یا سریال
@@ -245,7 +246,7 @@ export const getFeaturedItemService = async () => {
  * دریافت ۱۰ فیلم برتر (مثلا بر اساس امتیاز IMDb یا محبوبیت)
  */
 export const getTop10MoviesService = async (limit = 10) => {
-  console.log('[ContentService] Fetching top 10 movies...');
+  logger.debug('[ContentService] Fetching top 10 movies...');
   try {
     const { take } = parsePagination({ limit }, { defaultLimit: 10 });
     const movies = await prisma.movie.findMany({
@@ -282,7 +283,7 @@ export const getTop10MoviesService = async (limit = 10) => {
       }))
       .filter((item) => item !== null);
   } catch (error) {
-    console.error('[ContentService] Error fetching top 10 movies:', error);
+    logger.error('[ContentService] Error fetching top 10 movies:', error);
     throw new AppError('خطا در واکشی ۱۰ فیلم برتر.', 500);
   }
 };
@@ -291,7 +292,7 @@ export const getTop10MoviesService = async (limit = 10) => {
  * دریافت ۱۰ سریال برتر (مثلا بر اساس امتیاز IMDb یا محبوبیت)
  */
 export const getTop10SeriesService = async (limit = 10) => {
-  console.log(
+  logger.debug(
     '-----------[ContentService] Fetching top 10 series... ---------------'
   );
   try {
@@ -328,7 +329,7 @@ export const getTop10SeriesService = async (limit = 10) => {
         // ... سایر فیلدهای مورد نیاز MediaItem ...
       },
     });
-    console.log('This is result of top 10 series in service backend: ', series);
+    logger.debug('This is result of top 10 series in service backend: ', series);
     // اضافه کردن rank به صورت دستی
     return series
       .map((s, index) => ({
@@ -337,7 +338,7 @@ export const getTop10SeriesService = async (limit = 10) => {
       }))
       .filter((item) => item !== null);
   } catch (error) {
-    console.error('[ContentService] Error fetching top 10 series:', error);
+    logger.error('[ContentService] Error fetching top 10 series:', error);
     throw new AppError('خطا در واکشی ۱۰ سریال برتر.', 500);
   }
 };
@@ -353,7 +354,7 @@ export const getUpcomingSeriesService = async (options = {}) => {
   const { limit = 20, page = 1 } = options;
   // B10: sanitize pagination (negative page used to produce negative skip)
   const { take, skip } = parsePagination({ page, limit }, { defaultLimit: 20 });
-  console.log('[ContentService] Fetching upcoming series...');
+  logger.debug('[ContentService] Fetching upcoming series...');
   try {
     const series = await prisma.series.findMany({
       where: {
@@ -380,7 +381,7 @@ export const getUpcomingSeriesService = async (options = {}) => {
       .map((s) => mapToMediaItem(s, 'show'))
       .filter((item) => item !== null);
   } catch (error) {
-    console.error('[ContentService] Error fetching upcoming series:', error);
+    logger.error('[ContentService] Error fetching upcoming series:', error);
     throw new AppError('خطا در واکشی سریال‌های آتی.', 500);
   }
 };
@@ -396,7 +397,7 @@ export const getUpcomingMoviesService = async (options = {}) => {
   const { limit = 20, page = 1 } = options;
   // B10: sanitize pagination (negative page used to produce negative skip)
   const { take, skip } = parsePagination({ page, limit }, { defaultLimit: 20 });
-  console.log('[ContentService] Fetching upcoming movies...');
+  logger.debug('[ContentService] Fetching upcoming movies...');
   try {
     const movies = await prisma.movie.findMany({
       where: {
@@ -422,7 +423,7 @@ export const getUpcomingMoviesService = async (options = {}) => {
       .map((m) => mapToMediaItem(m, 'movie'))
       .filter((item) => item !== null);
   } catch (error) {
-    console.error('[ContentService] Error fetching upcoming movies:', error);
+    logger.error('[ContentService] Error fetching upcoming movies:', error);
     throw new AppError('خطا در واکشی فیلم‌های آتی.', 500);
   }
 };

@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Pagination, Autoplay, EffectFade, Thumbs } from 'swiper/modules';
 import type { Swiper as SwiperType } from 'swiper';
@@ -8,7 +8,8 @@ import 'swiper/css/pagination';
 import 'swiper/css/autoplay';
 import 'swiper/css/effect-fade';
 import 'swiper/css/thumbs';
-import { Box } from '@mui/material';
+import { Box, useTheme } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import HeroSlide from './HeroSlide';
 import { MediaItem } from '@/types';
 
@@ -18,9 +19,31 @@ interface HeroSliderProps {
 }
 
 export default function HeroSlider({ items }: HeroSliderProps) {
+  const theme = useTheme();
   const [activeIndex, setActiveIndex] = useState(0);
   const [thumbsSwiper, setThumbsSwiper] = useState<SwiperType | null>(null);
   const mainSwiperRef = useRef<SwiperType | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  // احترام به ترجیح کاربر برای کاهش حرکت: autoplay کاملاً خاموش می‌شود
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mediaQuery.matches);
+    const listener = (event: MediaQueryListEvent) =>
+      setPrefersReducedMotion(event.matches);
+    mediaQuery.addEventListener('change', listener);
+    return () => mediaQuery.removeEventListener('change', listener);
+  }, []);
+
+  // توقف autoplay هنگام هاور یا فوکوس داخل اسلایدر
+  const pauseAutoplay = () => {
+    mainSwiperRef.current?.autoplay?.stop();
+  };
+  const resumeAutoplay = () => {
+    if (!prefersReducedMotion) {
+      mainSwiperRef.current?.autoplay?.start();
+    }
+  };
 
   // تابع برای تغییر اسلاید با کلیک روی تصویر بندانگشتی
   const handleThumbClick = (index: number) => {
@@ -30,7 +53,13 @@ export default function HeroSlider({ items }: HeroSliderProps) {
   };
 
   return (
-    <Box sx={{ position: 'relative', width: '100%' }}>
+    <Box
+      sx={{ position: 'relative', width: '100%' }}
+      onMouseEnter={pauseAutoplay}
+      onMouseLeave={resumeAutoplay}
+      onFocus={pauseAutoplay}
+      onBlur={resumeAutoplay}
+    >
       {/* اسلایدر اصلی */}
       <Box
         sx={{
@@ -46,7 +75,11 @@ export default function HeroSlider({ items }: HeroSliderProps) {
       >
         <Swiper
           modules={[Pagination, Autoplay, EffectFade, Thumbs]}
-          autoplay={{ delay: 7000, disableOnInteraction: false }}
+          autoplay={
+            prefersReducedMotion
+              ? false
+              : { delay: 7000, disableOnInteraction: false }
+          }
           effect='fade'
           fadeEffect={{ crossFade: true }}
           onSwiper={(swiper) => {
@@ -66,6 +99,7 @@ export default function HeroSlider({ items }: HeroSliderProps) {
               <HeroSlide
                 item={item}
                 isActive={index === activeIndex}
+                priority={index === 0}
               />
             </SwiperSlide>
           ))}
@@ -125,6 +159,10 @@ export default function HeroSlider({ items }: HeroSliderProps) {
                 style={{ width: 'auto', height: 'auto' }}
               >
                 <Box
+                  component='button'
+                  type='button'
+                  aria-label={`نمایش ${item.title}`}
+                  aria-current={index === activeIndex}
                   onClick={() => handleThumbClick(index)}
                   sx={{
                     position: 'relative',
@@ -133,16 +171,23 @@ export default function HeroSlider({ items }: HeroSliderProps) {
                     borderRadius: '8px',
                     overflow: 'hidden',
                     cursor: 'pointer',
+                    padding: 0,
+                    background: 'none',
+                    font: 'inherit',
                     border:
                       index === activeIndex
-                        ? '2px solid #FF4081'
+                        ? `2px solid ${theme.palette.primary.main}`
                         : '2px solid transparent',
                     transition: 'all 0.3s ease',
                     transform:
                       index === activeIndex ? 'scale(1.05)' : 'scale(1)',
                     '&:hover': {
                       transform: 'scale(1.05)',
-                      border: '2px solid rgba(255, 64, 129, 0.7)',
+                      border: `2px solid ${alpha(theme.palette.primary.main, 0.7)}`,
+                    },
+                    '&:focus-visible': {
+                      outline: `2px solid ${theme.palette.primary.main}`,
+                      outlineOffset: '2px',
                     },
                   }}
                 >

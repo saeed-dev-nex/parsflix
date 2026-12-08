@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 
@@ -29,7 +30,7 @@ export function getFirebaseAuth(): Auth | null {
 
   if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
     if (process.env.NODE_ENV !== 'production') {
-      console.warn(
+      logger.warn(
         'Firebase is not configured (NEXT_PUBLIC_FIREBASE_* missing); Google sign-in is disabled.'
       );
     }

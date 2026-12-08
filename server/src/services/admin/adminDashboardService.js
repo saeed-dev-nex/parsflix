@@ -1,7 +1,7 @@
 import { MovieStatus, Role, SeriesStatus } from '@prisma/client';
-import Prisma from '../../config/db.js';
 import prisma from '../../config/db.js';
 import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 /**
  * @description This function calculates various statistics for the admin dashboard.
@@ -14,17 +14,17 @@ import AppError from '../../utils/AppError.js';
  * @throws {Error} - Throws an error if the user role is not authorized or if there is an error during the calculation.
  * */
 export const getDashboardStatsService = async (user) => {
-  console.log(
+  logger.debug(
     `calculating dashboard stats for user: ${user.id} : {Role: ${user.role}}`
   );
   try {
     const { id: userId, role: userRole } = user;
     // Base Reports without dependency on user role
-    const totalMovieCountPromise = Prisma.movie.count();
-    const totalSeriesCountPromise = Prisma.series.count();
-    const totalGenreCountPromise = Prisma.genre.count();
-    const totalPersonCountPromise = Prisma.person.count();
-    const totalPublishedMovieCountPromise = Prisma.movie.count({
+    const totalMovieCountPromise = prisma.movie.count();
+    const totalSeriesCountPromise = prisma.series.count();
+    const totalGenreCountPromise = prisma.genre.count();
+    const totalPersonCountPromise = prisma.person.count();
+    const totalPublishedMovieCountPromise = prisma.movie.count({
       where: { status: MovieStatus.PUBLISHED },
     });
     const totalPublishedSeriesCountPromise = prisma.series.count({
@@ -36,24 +36,24 @@ export const getDashboardStatsService = async (user) => {
     let PendingMovieCountPromise;
     let pendingSeriesCountPromise;
     if (userRole === Role.SUPER_ADMIN) {
-      userCountPromise = Prisma.user.count({
+      userCountPromise = prisma.user.count({
         where: { role: Role.USER },
       });
-      adminCountPromise = Prisma.user.count({
+      adminCountPromise = prisma.user.count({
         where: { role: Role.ADMIN },
       });
-      PendingMovieCountPromise = Prisma.movie.count({
+      PendingMovieCountPromise = prisma.movie.count({
         where: { status: MovieStatus.PENDING },
       });
       pendingSeriesCountPromise = prisma.series.count({
         where: { status: SeriesStatus.PENDING },
       });
     } else if (userRole === Role.ADMIN) {
-      userCountPromise = Prisma.user.count({
+      userCountPromise = prisma.user.count({
         where: { role: Role.USER },
       });
 
-      PendingMovieCountPromise = Prisma.movie.count({
+      PendingMovieCountPromise = prisma.movie.count({
         where: { status: MovieStatus.PENDING, addedById: userId },
       });
       pendingSeriesCountPromise = prisma.series.count({
@@ -103,10 +103,10 @@ export const getDashboardStatsService = async (user) => {
       stats.userCountAdmin = userCountAdmin;
       stats.userCountTotal = userCountNormal + userCountAdmin;
     }
-    console.log('Dashboard stats calculated:', stats);
+    logger.debug('Dashboard stats calculated:', stats);
     return stats;
   } catch (error) {
-    console.error('Error calculating dashboard stats:', error);
+    logger.error('Error calculating dashboard stats:', error);
     if (error instanceof AppError) throw error;
     throw new AppError('خطا در محاسبه آمار داشبورد.', 500);
   }
@@ -123,13 +123,13 @@ export const getDashboardStatsService = async (user) => {
  *
  */
 export const getRecentActivitiesService = async (user) => {
-  console.log(
+  logger.debug(
     `Fetching recent activities for user ${user.id} (Role: ${user.role})`
   );
   try {
     const takeLimit = 10; // Limit for recent activities
     // Fetch Last users Added
-    const recentUsersPromise = Prisma.user.findMany({
+    const recentUsersPromise = prisma.user.findMany({
       where: { role: Role.USER },
       orderBy: { createdAt: 'desc' },
       take: takeLimit,
@@ -140,11 +140,15 @@ export const getRecentActivitiesService = async (user) => {
         createdAt: true,
       },
     });
-    // fetch Last Movies Added
+    // fetch Last Movies Added — scoped like the stats above: ADMIN sees
+    // only content they added; SUPER_ADMIN sees everything.
     let MovieWhereCondition = {};
     let SeriesWhereConditions = {};
-    // if Role is Admin show Last Movies Added by the Admin but now fetch all movies
-    const recentMoviesPromise = Prisma.movie.findMany({
+    if (user.role === Role.ADMIN) {
+      MovieWhereCondition = { addedById: user.id };
+      SeriesWhereConditions = { addedById: user.id };
+    }
+    const recentMoviesPromise = prisma.movie.findMany({
       where: MovieWhereCondition,
       orderBy: { createdAt: 'desc' },
       take: takeLimit,
@@ -185,7 +189,7 @@ export const getRecentActivitiesService = async (user) => {
     ]);
     return { recentUsers, recentMovies, recentSeries };
   } catch (error) {
-    console.error('Error fetching recent activities:', error);
+    logger.error('Error fetching recent activities:', error);
     throw new AppError('خطا در دریافت فعالیت‌های اخیر.', 500);
   }
 };

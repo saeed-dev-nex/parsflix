@@ -1,5 +1,6 @@
+import { logger } from '@/lib/logger';
 import { Movie, MovieAdminList, Role } from '@/types';
-import { Delete, Edit, Image, Visibility } from '@mui/icons-material';
+import { Delete, Edit, Image as ImageIcon, Visibility } from '@mui/icons-material';
 import { Avatar, Box, Chip, Tooltip, Typography } from '@mui/material';
 import {
   DataGrid,
@@ -79,7 +80,7 @@ export default function MovieDataTable({
             variant='rounded'
             alt={params.row.title || 'Poster'}
           >
-            <Image sx={{ color: 'rgba(255, 255, 255, 0.5)' }} />
+            <ImageIcon sx={{ color: 'rgba(255, 255, 255, 0.5)' }} />
           </Avatar>
           {params.row.title && (
             <Box
@@ -401,7 +402,7 @@ export default function MovieDataTable({
     },
   ];
   // --- لاگ کردن مقدار rowCount ---
-  console.log(
+  logger.debug(
     'Rendering MovieDataTable with rowCount:',
     rowCount,
     'isLoading:',

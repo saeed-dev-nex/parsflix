@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import type { ApiError } from '@/lib/apiHelper';
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiPut, apiPutFormData } from '@/lib/apiHelper';
@@ -30,7 +31,7 @@ export const updateEpisode = createAsyncThunk<
   'episodeAdmin/updateEpisode', // نام مناسب برای typePrefix
   async ({ episodeId, updateData }, { rejectWithValue }) => {
     try {
-      console.log(
+      logger.debug(
         `[Thunk] Updating episode ${episodeId} with data:`,
         updateData
       );
@@ -44,7 +45,7 @@ export const updateEpisode = createAsyncThunk<
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error(`[Thunk] Error updating episode ${episodeId}:`, apiError);
+      logger.error(`[Thunk] Error updating episode ${episodeId}:`, apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در به‌روزرسانی قسمت',
       } as AuthError);
@@ -62,7 +63,7 @@ export const uploadEpisodeStill = createAsyncThunk<
     const formData = new FormData();
     formData.append('stillImage', file); // نام فیلد مطابق با multer سرور
     try {
-      console.log(`[Thunk] Uploading still for episode ${episodeId}...`);
+      logger.debug(`[Thunk] Uploading still for episode ${episodeId}...`);
       const responseData = await apiPutFormData(
         `/episodes/${episodeId}/still`,
         formData
@@ -76,7 +77,7 @@ export const uploadEpisodeStill = createAsyncThunk<
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error(
+      logger.error(
         `[Thunk] Error uploading still for episode ${episodeId}:`,
         error
       );

@@ -10,12 +10,13 @@ import {
   getAllUsersAdminService,
   unblockUserService,
 } from '../../services/admin/userAdminService.js';
+import logger from '../../utils/logger.js';
 
 export const getDashboardStatsController = async (req, res, next) => {
-  console.log('--- Entered getDashboardStatsController ---');
+  logger.debug('--- Entered getDashboardStatsController ---');
   try {
     const stats = await getDashboardStatsService(req.user);
-    console.log('--- Dashboard Stats ---', stats);
+    logger.debug('--- Dashboard Stats ---', stats);
     if (!stats) {
       return res.status(404).json({
         status: 'fail',
@@ -33,10 +34,10 @@ export const getDashboardStatsController = async (req, res, next) => {
 };
 
 export const getRecentActivitiesController = async (req, res, next) => {
-  console.log('--- Entered getRecentActivitiesController ---');
+  logger.debug('--- Entered getRecentActivitiesController ---');
   try {
     const activities = await getRecentActivitiesService(req.user);
-    console.log('Recent Activites : =====> ', activities);
+    logger.debug('Recent Activites : =====> ', activities);
 
     return res.status(200).json({
       status: 'success',
@@ -49,11 +50,11 @@ export const getRecentActivitiesController = async (req, res, next) => {
 };
 
 export const getAllUsersAdminController = async (req, res, next) => {
-  console.log('--- Entered getAllUsersAdminController ---');
+  logger.debug('--- Entered getAllUsersAdminController ---');
   try {
     const { page, limit, sortBy, sortOrder, role, search } = req.query;
     const user = req.user; // کاربر ادمین از protect
-    console.log(
+    logger.debug(
       '🔍 ~  ~ server/src/controllers/adminController.js:46 ~ user:',
       user
     );
@@ -80,7 +81,7 @@ export const getAllUsersAdminController = async (req, res, next) => {
  * کنترلر برای مسدود کردن کاربر
  */
 export const blockUserAdminController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered blockUserAdminController for ID: ${req.params.id} ---`
   );
   try {
@@ -88,9 +89,6 @@ export const blockUserAdminController = async (req, res, next) => {
     const { reason } = req.body; // دریافت دلیل از بدنه درخواست (اختیاری)
     const requestingUser = req.user;
 
-    if (!userIdToBlock) {
-      /* ... خطای 400 ... */
-    }
 
     const blockedUser = await blockUserService(
       userIdToBlock,
@@ -112,16 +110,13 @@ export const blockUserAdminController = async (req, res, next) => {
  * کنترلر برای رفع مسدودیت کاربر
  */
 export const unblockUserAdminController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered unblockUserAdminController for ID: ${req.params.id} ---`
   );
   try {
     const userIdToUnblock = req.params.id;
     const requestingUser = req.user;
 
-    if (!userIdToUnblock) {
-      /* ... خطای 400 ... */
-    }
 
     const unblockedUser = await unblockUserService(
       userIdToUnblock,
@@ -139,7 +134,7 @@ export const unblockUserAdminController = async (req, res, next) => {
 };
 
 export const deleteUserAdminController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered deleteUserAdminController for ID: ${req.params.id} ---`
   );
   try {
@@ -153,10 +148,10 @@ export const deleteUserAdminController = async (req, res, next) => {
     await deleteUserAdminService(userIdToDelete, requestingUser);
 
     // ارسال پاسخ 204 No Content برای DELETE موفق
-    console.log(
+    logger.debug(
       `Successfully processed delete request for user ${userIdToDelete}. Sending 204.`
     );
-    res.status(204).json({
+    res.status(200).json({
       status: 'success',
       data: null,
     });
@@ -171,7 +166,7 @@ export const deleteUserAdminController = async (req, res, next) => {
  * کنترلر برای تغییر نقش کاربر توسط سوپرادمین
  */
 export const changeUserRoleAdminController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered changeUserRoleAdminController for ID: ${req.params.id} ---`
   );
   try {
@@ -179,8 +174,8 @@ export const changeUserRoleAdminController = async (req, res, next) => {
     const { role: newRole } = req.body; // نقش جدید از بدنه درخواست
     const requestingUser = req.user;
 
-    if (!userIdToChange || !newRole) {
-      /* ... خطای 400 ... */
+    if (!newRole) {
+      return next(new AppError('نقش جدید مشخص نشده است.', 400));
     }
 
     const updatedUser = await changeUserRoleAdminService(

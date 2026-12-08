@@ -1,7 +1,9 @@
+import { deleteImageFromCloudinary } from '../common/cloudinaryService.js';
 import prisma from '../../config/db.js';
 import { Role, MovieStatus } from '@prisma/client';
 import AppError from '../../utils/AppError.js';
 import { parsePagination } from '../../utils/pagination.js';
+import logger from '../../utils/logger.js';
 /**
  * Service for get list of users and user details.
  * @module getAllUsersAdminService
@@ -21,7 +23,7 @@ export const getAllUsersAdminService = async (
     search = null,
   }
 ) => {
-  console.log(
+  logger.debug(
     `Fetching users list for admin ${user.id} (Role: ${user.role}) with options:`,
     { page, limit, sortBy, sortOrder, roleFilter }
   );
@@ -61,17 +63,17 @@ export const getAllUsersAdminService = async (
     // محدودیت دسترسی بر اساس نقش
     if (user.role === Role.ADMIN) {
       whereCondition.role = Role.USER; // ادمین فقط کاربران عادی
-      console.log('Admin view: Filtering for ROLE=USER only.');
+      logger.debug('Admin view: Filtering for ROLE=USER only.');
     } else if (user.role === Role.SUPER_ADMIN) {
       whereCondition.id = { not: user.id }; // سوپرادمین همه بجز خودش
-      console.log('Super Admin view: Fetching relevant roles except self.');
+      logger.debug('Super Admin view: Fetching relevant roles except self.');
     } else {
       throw new AppError('دسترسی غیر مجاز.', 403); // 403
     }
     // --- اضافه کردن فیلتر جستجو ---
     if (search && typeof search === 'string' && search.trim() !== '') {
       const searchTerm = search.trim();
-      console.log(`Applying search filter: ${searchTerm}`);
+      logger.debug(`Applying search filter: ${searchTerm}`);
       whereCondition.OR = [
         {
           name: {
@@ -85,7 +87,7 @@ export const getAllUsersAdminService = async (
     // -----------------------------
 
     // واکشی کاربران
-    console.log('Executing findMany with where:', whereCondition); // <-- لاگ شرط نهایی
+    logger.debug('Executing findMany with where:', whereCondition); // <-- لاگ شرط نهایی
     const users = await prisma.user.findMany({
       // <--- خط ۷۱-۷۲: استفاده از prisma
       where: whereCondition,
@@ -112,11 +114,11 @@ export const getAllUsersAdminService = async (
     });
 
     // تعداد کل کاربران با شرط
-    console.log('Executing count with where:', whereCondition); // <-- لاگ شرط نهایی
+    logger.debug('Executing count with where:', whereCondition); // <-- لاگ شرط نهایی
     const totalUsers = await prisma.user.count({ where: whereCondition }); // <--- استفاده از prisma
     const totalPages = Math.ceil(totalUsers / take);
 
-    console.log(
+    logger.debug(
       `Found ${users.length} users (Total matching criteria: ${totalUsers})`
     );
     return {
@@ -128,7 +130,7 @@ export const getAllUsersAdminService = async (
     };
   } catch (error) {
     // --- لاگ کردن خطای اصلی Prisma ---
-    console.error('Error fetching admin user list:', error);
+    logger.error('Error fetching admin user list:', error);
     // --------------------------------
     throw error; // ارسال به errorHandler
   }
@@ -146,7 +148,7 @@ export const blockUserService = async (
   blockReason,
   requestingUser
 ) => {
-  console.log(
+  logger.debug(
     `Admin ${requestingUser.id} attempting to block user ${userIdToBlock}. Reason: ${blockReason}`
   );
 
@@ -185,7 +187,7 @@ export const blockUserService = async (
 
   // اگر کاربر از قبل مسدود است
   if (userToBlock.isBlocked) {
-    console.log(`User ${userIdToBlock} is already blocked.`);
+    logger.debug(`User ${userIdToBlock} is already blocked.`);
     // می‌توانید خطا برنگردانید و فقط کاربر آپدیت شده را برگردانید یا پیام بدهید
     // return userToBlock; // یا return prisma.user.findUnique... با select کامل
     // یا یک خطای ملایم‌تر:
@@ -199,6 +201,10 @@ export const blockUserService = async (
       data: {
         isBlocked: true,
         blockReason: blockReason || null, // اگر دلیلی نبود null ذخیره کن
+        // Revoke the blocked user's outstanding sessions immediately —
+        // protect() already rejects blocked users, but this also kills
+        // the token itself so unblocking later does not resurrect it.
+        tokenVersion: { increment: 1 },
       },
       select: {
         // فیلدهای لازم برای بازگشت
@@ -218,10 +224,10 @@ export const blockUserService = async (
         },
       },
     });
-    console.log(`User ${userIdToBlock} blocked successfully.`);
+    logger.debug(`User ${userIdToBlock} blocked successfully.`);
     return blockedUser;
   } catch (error) {
-    console.error(`Error blocking user ${userIdToBlock}:`, error);
+    logger.error(`Error blocking user ${userIdToBlock}:`, error);
     throw new AppError('خطا در مسدود کردن کاربر در دیتابیس.', 500); // 500
   }
 };
@@ -233,7 +239,7 @@ export const blockUserService = async (
  * @returns {Promise<object>} - کاربر رفع مسدودیت شده
  */
 export const unblockUserService = async (userIdToUnblock, requestingUser) => {
-  console.log(
+  logger.debug(
     `Admin ${requestingUser.id} attempting to unblock user ${userIdToUnblock}.`
   );
 
@@ -269,7 +275,7 @@ export const unblockUserService = async (userIdToUnblock, requestingUser) => {
 
   // اگر کاربر مسدود نیست
   if (!userToUnblock.isBlocked) {
-    console.log(`User ${userIdToUnblock} is not blocked.`);
+    logger.debug(`User ${userIdToUnblock} is not blocked.`);
     throw new AppError('این کاربر مسدود نیست.', 400); // 400
   }
 
@@ -298,10 +304,10 @@ export const unblockUserService = async (userIdToUnblock, requestingUser) => {
         },
       },
     });
-    console.log(`User ${userIdToUnblock} unblocked successfully.`);
+    logger.debug(`User ${userIdToUnblock} unblocked successfully.`);
     return unblockedUser;
   } catch (error) {
-    console.error(`Error unblocking user ${userIdToUnblock}:`, error);
+    logger.error(`Error unblocking user ${userIdToUnblock}:`, error);
     throw new AppError('خطا در رفع مسدودیت کاربر در دیتابیس.', 500); // 500
   }
 };
@@ -317,14 +323,14 @@ export const deleteUserAdminService = async (
   userIdToDelete,
   requestingUser
 ) => {
-  console.log(
+  logger.debug(
     `Admin ${requestingUser.id} attempting to delete user ${userIdToDelete}.`
   );
 
   // یافتن کاربری که قرار است حذف شود
   const userToDelete = await prisma.user.findUnique({
     where: { id: userIdToDelete },
-    select: { id: true, role: true }, // فقط نقش برای بررسی دسترسی لازم است
+    select: { id: true, role: true, profilePictureUrl: true },
   });
 
   if (!userToDelete) {
@@ -360,12 +366,14 @@ export const deleteUserAdminService = async (
     await prisma.user.delete({
       where: { id: userIdToDelete },
     });
-    console.log(
+    // Remove the user's profile picture asset (best-effort).
+    await deleteImageFromCloudinary(userToDelete.profilePictureUrl);
+    logger.debug(
       `User ${userIdToDelete} deleted successfully by admin ${requestingUser.id}.`
     );
     return true; // موفقیت
   } catch (error) {
-    console.error(`Error deleting user ${userIdToDelete}:`, error);
+    logger.error(`Error deleting user ${userIdToDelete}:`, error);
     // throw new AppError('خطا در حذف کاربر از دیتابیس.', 500);
     throw error;
   }
@@ -386,7 +394,7 @@ export const changeUserRoleAdminService = async (
   newRole,
   requestingUser
 ) => {
-  console.log(
+  logger.debug(
     `SUPER_ADMIN ${requestingUser.id} attempting to change role of user ${userIdToChange} to ${newRole}.`
   );
 
@@ -436,12 +444,12 @@ export const changeUserRoleAdminService = async (
         gender: true,
       },
     });
-    console.log(
+    logger.debug(
       `Role of user ${userIdToChange} changed to ${newRole} by ${requestingUser.id}.`
     );
     return updatedUser;
   } catch (error) {
-    console.error(`Error changing role for user ${userIdToChange}:`, error);
+    logger.error(`Error changing role for user ${userIdToChange}:`, error);
     throw new AppError('خطا در تغییر نقش کاربر.', 500); // 500
   }
 };

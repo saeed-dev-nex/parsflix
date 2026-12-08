@@ -5,7 +5,6 @@ generator client {
 datasource db {
   provider     = "mysql"
   url          = env("DATABASE_URL")
-  relationMode = "prisma"
 }
 
 // --- Enums ---
@@ -61,6 +60,10 @@ model User {
   blockReason              String?
   googleId                 String?   @unique
   activationFailedAttempts Int       @default(0)
+  activationLastSentAt     DateTime?
+  tokenVersion             Int       @default(0)
+  passwordResetToken       String?   @unique
+  passwordResetExpires     DateTime?
   dateOfBirth              DateTime?
   gender                   Gender?
   createdAt                DateTime  @default(now())
@@ -114,6 +117,8 @@ model Movie {
   addedBy       User?         @relation("MoviesAddedByUser", fields: [addedById], references: [id], onDelete: SetNull)
   credits       MovieCredit[] // عوامل فیلم (بازیگر، کارگردان...)
 
+  @@index([status, popularity])
+  @@fulltext([title, originalTitle, description])
   @@map("movies")
 }
 
@@ -148,7 +153,7 @@ model Person {
 model MovieCredit {
   id            String     @id @default(cuid())
   role          CreditType
-  characterName String?    // نام کاراکتر برای بازیگر
+  characterName String     @default("") // نام کاراکتر برای بازیگر
 
   // Relations
   movieId       String
@@ -199,9 +204,10 @@ model Series {
   addedBy        User?          @relation("SeriesAddedByUser", fields: [addedById], references: [id], onDelete: SetNull)
   seasons        Season[]       // لیست فصل‌های سریال
   credits        SeriesCredit[] // لیست عوامل سریال
-  // comments       Comment[]      @relation("SeriesComments") // برای آینده
-  // ratings        Rating[]       @relation("SeriesRatings") // برای آینده
+  comments       Comment[]      @relation("SeriesComments")
+  ratings        Rating[]       @relation("SeriesRatings")
 
+  @@index([status, popularity])
   @@map("series")
 }
 
@@ -253,7 +259,7 @@ model Episode {
 model SeriesCredit {
   id            String     @id @default(cuid())
   role          CreditType // نقش (بازیگر، کارگردان، نویسنده...)
-  characterName String?    // نام کاراکتر (برای بازیگر)
+  characterName String     @default("") // نام کاراکتر (برای بازیگر)
   // می‌توانید فیلد 'order' برای ترتیب بازیگران اضافه کنید
 
   // رابطه با سریال
@@ -279,8 +285,8 @@ model Comment {
   user      User     @relation("UserComments", fields: [userId], references: [id], onDelete: Cascade)
   movieId   String?
   movie     Movie?   @relation("MovieComments", fields: [movieId], references: [id], onDelete: Cascade)
-  // seriesId  String?
-  // series    Series?  @relation("SeriesComments", fields: [seriesId], references: [id], onDelete: Cascade)
+  seriesId  String?
+  series    Series?  @relation("SeriesComments", fields: [seriesId], references: [id], onDelete: Cascade)
 
   @@map("comments")
 }
@@ -296,10 +302,11 @@ model Rating {
   user      User     @relation("UserRatings", fields: [userId], references: [id], onDelete: Cascade)
   movieId   String?
   movie     Movie?   @relation("MovieRatings", fields: [movieId], references: [id], onDelete: Cascade)
-  // seriesId  String?
-  // series    Series?  @relation("SeriesRatings", fields: [seriesId], references: [id], onDelete: Cascade)
+  seriesId  String?
+  series    Series?  @relation("SeriesRatings", fields: [seriesId], references: [id], onDelete: Cascade)
 
   @@unique([userId, movieId])
+  @@unique([userId, seriesId])
   @@map("ratings")
 }
 

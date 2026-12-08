@@ -1,11 +1,16 @@
 // server/src/services/movieService.js
 import { Role, CreditType, MovieStatus } from '@prisma/client';
+import logger from '../../utils/logger.js';
 import prisma from '../../config/db.js';
 import { getTmdbMovieDetails } from './tmdbService.js';
-import { uploadImageFromUrl } from '../common/cloudinaryService.js'; // اطمینان از مسیر صحیح
+import {
+  uploadImageFromUrl,
+  deleteImageFromCloudinary,
+} from '../common/cloudinaryService.js'; // اطمینان از مسیر صحیح
 import AppError from '../../utils/AppError.js';
 import cloudinary from '../../config/cloudinary.js';
 import { parsePagination } from '../../utils/pagination.js';
+import { mapWithConcurrency } from '../../utils/concurrency.js';
 import streamifier from 'streamifier'; // برای تبدیل بافر به استریم
 // import AppError from '../utils/AppError.js'; // برای خطاهای سفارشی
 
@@ -23,7 +28,7 @@ export const getAllMoviesService = async (
   user,
   { page = 1, limit = 10, sortBy = 'createdAt', sortOrder = 'desc' }
 ) => {
-  console.log(`Fetching movies for user ${user.id} with role ${user.role}`);
+  logger.debug(`Fetching movies for user ${user.id} with role ${user.role}`);
   try {
     // B10: sanitized/clamped pagination (no more 500 on limit=-5 or
     // page=abc, and limit can no longer be 1000000).
@@ -54,7 +59,7 @@ export const getAllMoviesService = async (
     if (user.role === Role.ADMIN) {
       whereCondition = { addedById: user.id };
     } else if (user.role !== Role.SUPER_ADMIN) {
-      console.warn(
+      logger.warn(
         `User role ${user.role} is not ADMIN or SUPER_ADMIN. Returning empty list.`
       );
       return {
@@ -91,7 +96,7 @@ export const getAllMoviesService = async (
     const totalMovies = await prisma.movie.count({ where: whereCondition });
     const totalPages = Math.ceil(totalMovies / take);
 
-    console.log(`Found ${movies.length} movies (Total: ${totalMovies})`);
+    logger.debug(`Found ${movies.length} movies (Total: ${totalMovies})`);
     return {
       movies,
       totalMovies,
@@ -100,7 +105,7 @@ export const getAllMoviesService = async (
       limit: take,
     };
   } catch (error) {
-    console.error('Error in getAllMoviesService:', error);
+    logger.error('Error in getAllMoviesService:', error);
     throw error;
   }
 };
@@ -116,7 +121,7 @@ export const createMovieService = async (inputData, userId) => {
   if (isNaN(parsedTmdbId) || parsedTmdbId <= 0) {
     throw new AppError('شناسه TMDB نامعتبر است.', 400);
   }
-  console.log(
+  logger.debug(
     `Starting createMovieService for TMDB ID: ${parsedTmdbId} by User ID: ${userId}`
   );
 
@@ -145,7 +150,7 @@ export const createMovieService = async (inputData, userId) => {
   const tmdbPosterPath = tmdbDetails.poster_path;
   const tmdbBackdropPath = tmdbDetails.backdrop_path;
   const tmdbBaseImageUrl = 'https://image.tmdb.org/t/p/original'; // آدرس پایه عکس TMDB
-  console.log('Uploading movie images to Cloudinary...');
+  logger.debug('Uploading movie images to Cloudinary...');
   const [posterUploadResult, backdropUploadResult] = await Promise.all([
     uploadImageFromUrl(
       tmdbPosterPath ? `${tmdbBaseImageUrl}${tmdbPosterPath}` : null,
@@ -166,42 +171,38 @@ export const createMovieService = async (inputData, userId) => {
   ]);
   const posterCloudinaryUrl = posterUploadResult?.secure_url || null;
   const backdropCloudinaryUrl = backdropUploadResult?.secure_url || null;
-  console.log('Movie image uploads finished.', {
+  logger.debug('Movie image uploads finished.', {
     posterCloudinaryUrl,
     backdropCloudinaryUrl,
   });
 
   // ۴. پردازش ژانرها
-  console.log('Upserting genres...');
-  const genreConnectList = [];
+  logger.debug('Upserting genres...');
+  // Genres are upserted in bulk (createMany + one findMany) instead of a
+  // sequential upsert per genre.
+  let genreConnectList = [];
   if (tmdbDetails.genres && tmdbDetails.genres.length > 0) {
-    for (const tmdbGenre of tmdbDetails.genres) {
-      if (!tmdbGenre.id || !tmdbGenre.name) continue;
-      try {
-        const genre = await prisma.genre.upsert({
-          where: { tmdbId: tmdbGenre.id },
-          update: { name: tmdbGenre.name },
-          create: { tmdbId: tmdbGenre.id, name: tmdbGenre.name },
-          select: { id: true },
-        });
-        genreConnectList.push({ id: genre.id });
-      } catch (genreError) {
-        console.error(
-          `Failed to upsert genre ${tmdbGenre.name} (ID: ${tmdbGenre.id}):`,
-          genreError
-        );
-      }
+    const validGenres = tmdbDetails.genres.filter((g) => g.id && g.name);
+    if (validGenres.length > 0) {
+      await prisma.genre.createMany({
+        data: validGenres.map((g) => ({ tmdbId: g.id, name: g.name })),
+        skipDuplicates: true,
+      });
+      const genres = await prisma.genre.findMany({
+        where: { tmdbId: { in: validGenres.map((g) => g.id) } },
+        select: { id: true },
+      });
+      genreConnectList = genres.map((g) => ({ id: g.id }));
     }
   }
-  console.log(
+  logger.debug(
     `Finished upserting genres. ${genreConnectList.length} genres to connect.`
   );
 
   // ۵. پردازش افراد و آماده‌سازی Credits
-  console.log('Upserting persons and preparing credits...');
+  logger.debug('Upserting persons and preparing credits...');
   const creditsToCreate = [];
-  const personTmdbIdMap = new Map();
-  console.log('credits ====================> ', tmdbDetails.credits);
+  logger.debug('Processing credits for movie import');
 
   if (tmdbDetails.credits) {
     const castLimit = 20;
@@ -213,49 +214,37 @@ export const createMovieService = async (inputData, userId) => {
         .filter((c) => c.job === 'Director')
         .map((c) => ({ ...c, type: CreditType.DIRECTOR })),
     ];
-
-    for (const credit of relevantCredits) {
-      if (!credit.id || !credit.name) continue;
-
-      let personId = personTmdbIdMap.get(credit.id);
-      let personImageUrl = null; // مقدار اولیه null
-
-      // --- آپلود عکس شخص ---
-      if (credit.profile_path) {
-        // --->>> اصلاح نحوه ساخت URL <<<---
-        const tmdbPersonImageUrl = `${tmdbBaseImageUrl}${credit.profile_path}`;
-        // ------------------------------
-        console.log(
-          `Uploading person image from: ${tmdbPersonImageUrl.substring(
-            0,
-            60
-          )}...`
-        );
-        const personUploadResult = await uploadImageFromUrl(
-          tmdbPersonImageUrl,
-          {
-            folder: 'parsflix_persons',
-            public_id: `person_${credit.id}`,
-            overwrite: true,
-          }
-        );
-        personImageUrl = personUploadResult?.secure_url || null; // ذخیره URL کلودیناری
-        console.log(
-          `Person image uploaded for ${credit.name}: ${personImageUrl}`
-        );
-      }
-      // -----------------------
-
-      if (!personId) {
-        // اگر شخص در map نبود، در دیتابیس جستجو/ایجاد کن
+    const validCredits = relevantCredits.filter((c) => c.id && c.name);
+    // Unique persons first (one person can be cast and crew): upload +
+    // upsert each unique person with bounded concurrency instead of one
+    // sequential round-trip per credit (same pattern as series import).
+    const uniqueCredits = [
+      ...new Map(validCredits.map((c) => [c.id, c])).values(),
+    ];
+    const personResults = await mapWithConcurrency(
+      uniqueCredits,
+      5,
+      async (credit) => {
+        let personImageUrl = null;
+        if (credit.profile_path) {
+          const personUploadResult = await uploadImageFromUrl(
+            `${tmdbBaseImageUrl}${credit.profile_path}`,
+            {
+              folder: 'parsflix_persons',
+              public_id: `person_${credit.id}`,
+              overwrite: true,
+            }
+          );
+          personImageUrl = personUploadResult?.secure_url || null;
+        }
         try {
           const person = await prisma.person.upsert({
             where: { tmdbId: credit.id },
             update: {
               name: credit.name,
-              imageUrl: personImageUrl,
+              imageUrl: personImageUrl ?? undefined,
               biography: credit.biography || undefined,
-            }, // اضافه کردن بیوگرافی
+            },
             create: {
               tmdbId: credit.id,
               name: credit.name,
@@ -264,53 +253,45 @@ export const createMovieService = async (inputData, userId) => {
             },
             select: { id: true },
           });
-          personId = person.id;
-          personTmdbIdMap.set(credit.id, personId);
+          return { tmdbId: credit.id, personId: person.id };
         } catch (personError) {
-          console.error(
+          logger.error(
             `Failed to upsert person ${credit.name} (ID: ${credit.id}):`,
             personError
           );
-          continue; // از این کردیت رد شو
-        }
-      } else if (personImageUrl) {
-        // اگر شخص بود و عکس جدیدی آپلود شد، آپدیت کن
-        try {
-          await prisma.person.update({
-            where: { id: personId },
-            data: { imageUrl: personImageUrl },
-          });
-        } catch (personUpdateError) {
-          console.error(
-            `Failed to update image for existing person ${credit.name} (ID: ${credit.id}):`,
-            personUpdateError
-          );
+          return { tmdbId: credit.id, personId: null };
         }
       }
-
-      // اضافه کردن به لیست کردیت‌ها برای ذخیره نهایی
+    );
+    const personIdByTmdbId = new Map(
+      personResults
+        .filter((r) => r.personId)
+        .map((r) => [r.tmdbId, r.personId])
+    );
+    for (const credit of validCredits) {
+      const personId = personIdByTmdbId.get(credit.id);
+      if (!personId) continue;
       creditsToCreate.push({
         personId: personId,
-        role: credit.type, // ACTOR or DIRECTOR (از نوع enum CreditType)
-        characterName: credit.character || null, // نام کاراکتر
+        role: credit.type,
+        characterName: credit.character || '',
       });
     }
   }
-  console.log(
+logger.debug(
     `Finished upserting persons. ${creditsToCreate.length} credits to create.`
   );
 
-  // ۶. ایجاد رکورد فیلم
-  console.log('Creating movie record in DB...');
-  let newMovie;
-  try {
-    // تبدیل status رشته‌ای به enum
-    const movieStatusEnumValue =
-      status && Object.values(MovieStatus).includes(status)
-        ? MovieStatus[status]
-        : MovieStatus.PENDING;
-
-    newMovie = await prisma.movie.create({
+  // ۶+۷. ایجاد رکورد فیلم و کردیت‌ها در یک تراکنش: قبلاً اگر ساخت
+  // کردیت‌ها خطا می‌داد فقط لاگ می‌شد و فیلم ناقص (بدون عوامل) در کاتالوگ
+  // می‌نشست؛ حالا یا هر دو با هم ثبت می‌شوند یا هیچ‌کدام.
+  logger.debug('Creating movie record in DB...');
+  const movieStatusEnumValue =
+    status && Object.values(MovieStatus).includes(status)
+      ? MovieStatus[status]
+      : MovieStatus.PENDING;
+  const newMovie = await prisma.$transaction(async (tx) => {
+    const created = await tx.movie.create({
       data: {
         tmdbId: parsedTmdbId,
         title: inputData.title || tmdbDetails.title || 'بدون عنوان',
@@ -349,36 +330,25 @@ export const createMovieService = async (inputData, userId) => {
         addedById: userId,
         genres: { connect: genreConnectList },
       },
-      select: { id: true }, // فقط ID برای مرحله بعد
+      select: { id: true },
     });
-    console.log(`Movie record created with ID: ${newMovie.id}`);
-  } catch (movieCreateError) {
-    console.error('!!! Error creating movie record in DB:', movieCreateError);
-    throw movieCreateError;
-  }
-
-  // ۷. ایجاد رکوردهای MovieCredit
-  if (creditsToCreate.length > 0) {
-    console.log(`Creating ${creditsToCreate.length} movie credit records...`);
-    try {
-      const dataToInsert = creditsToCreate.map((credit) => ({
-        movieId: newMovie.id,
-        personId: credit.personId,
-        role: credit.role, // مقدار enum است
-        characterName: credit.characterName,
-      }));
-      await prisma.movieCredit.createMany({
-        data: dataToInsert,
+    if (creditsToCreate.length > 0) {
+      await tx.movieCredit.createMany({
+        data: creditsToCreate.map((credit) => ({
+          movieId: created.id,
+          personId: credit.personId,
+          role: credit.role,
+          characterName: credit.characterName,
+        })),
         skipDuplicates: true,
       });
-      console.log('Movie credit records created.');
-    } catch (creditError) {
-      console.error('!!! Error creating movie credits:', creditError);
     }
-  }
+    return created;
+  });
+  logger.debug(`Movie record created with ID: ${newMovie.id}`);
 
   // ۸. واکشی مجدد فیلم با جزئیات کامل
-  console.log('Fetching final created movie details...');
+  logger.debug('Fetching final created movie details...');
   const createdMovieWithDetails = await prisma.movie.findUnique({
     where: { id: newMovie.id },
     select: {
@@ -411,7 +381,7 @@ export const createMovieService = async (inputData, userId) => {
     },
   });
 
-  console.log(`Movie creation process completed for TMDB ID: ${parsedTmdbId}`);
+  logger.debug(`Movie creation process completed for TMDB ID: ${parsedTmdbId}`);
   return createdMovieWithDetails; // برگرداندن فیلم کامل
 };
 
@@ -428,17 +398,23 @@ export const createMovieService = async (inputData, userId) => {
  * @throws {Error | AppError} - In Error or Access denid
  */
 export const deleteMovieService = async (movieId, user) => {
-  console.log(
+  logger.debug(
     `Attempting to delete movie ${movieId} by user ${user.id} (Role: ${user.role})`
   );
   // 1. Find movie and user added it
   const movie = await prisma.movie.findUnique({
     where: { id: movieId },
-    select: { id: true, title: true, addedById: true },
+    select: {
+      id: true,
+      title: true,
+      addedById: true,
+      posterPath: true,
+      backdropPath: true,
+    },
   });
   // 2. If not found Movie
   if (!movie) {
-    console.log(`Movie with ID ${movieId} not found for deletion.`);
+    logger.debug(`Movie with ID ${movieId} not found for deletion.`);
     throw new AppError('فیلم مورد نظر یافت نشد.', 404); // یا AppError(..., 404)
   }
   // 3. Check for Access To Delete
@@ -446,7 +422,7 @@ export const deleteMovieService = async (movieId, user) => {
     user.role === Role.SUPER_ADMIN ||
     (user.role === Role.ADMIN && movie.addedById === user.id);
   if (!canDelete) {
-    console.warn(
+    logger.warn(
       `User ${user.id} (Role: ${user.role}) forbidden from deleting movie ${movieId} added by ${movie.addedById}`
     );
     throw new AppError('شما اجازه حذف این فیلم را ندارید.', 403); // یا AppError(..., 403) Forbidden
@@ -458,12 +434,15 @@ export const deleteMovieService = async (movieId, user) => {
     await prisma.movie.delete({
       where: { id: movieId },
     });
-    console.log(
+    // Clean up the movie's images; failures are logged, not fatal.
+    await deleteImageFromCloudinary(movie.posterPath);
+    await deleteImageFromCloudinary(movie.backdropPath);
+    logger.debug(
       `Movie <span class="math-inline">\{movieId\} \(</span>{movie.title}) deleted successfully by user ${user.id}.`
     );
     return true;
   } catch (error) {
-    console.error(`Error deleting movie ${movieId}:`, error);
+    logger.error(`Error deleting movie ${movieId}:`, error);
     // throw new AppError('خطا در حذف فیلم از دیتابیس.', 500);
     throw error; // ارسال به errorHandler
   }
@@ -477,7 +456,7 @@ export const deleteMovieService = async (movieId, user) => {
  * @returns {Promise<object | null>}
  */
 export const getMovieByIdService = async (movieId) => {
-  console.log('Fetching details for movie ID: ', movieId);
+  logger.debug('Fetching details for movie ID: ', movieId);
   try {
     const movie = await prisma.movie.findUnique({
       where: { id: movieId },
@@ -520,10 +499,10 @@ export const getMovieByIdService = async (movieId) => {
     if (!movie) {
       throw new AppError('فیلم مورد نظر یافت نشد.', 404);
     }
-    console.log(`Movie details found for ID: ${movieId}`);
+    logger.debug(`Movie details found for ID: ${movieId}`);
     return movie;
   } catch (error) {
-    console.error(`Error fetching movie ${movieId}:`, error);
+    logger.error(`Error fetching movie ${movieId}:`, error);
     throw error;
   }
 };
@@ -540,10 +519,10 @@ export const getMovieByIdService = async (movieId) => {
  */
 
 export const updateMovieService = async (movieId, updateData, user) => {
-  console.log(
+  logger.debug(
     `Attempting to update movie ${movieId} by user ${user.id} (Role: ${user.role})`
   );
-  console.log(
+  logger.debug(
     'CHECKING PRISMA in updateMovieService:',
     typeof prisma,
     prisma ? 'OK' : '!!! UNDEFINED !!!'
@@ -596,13 +575,11 @@ export const updateMovieService = async (movieId, updateData, user) => {
         directUpdateData.status = MovieStatus[updateData.status];
       } // تبدیل تاریخ رشته‌ای به Date
       else if (key === 'releaseDate' && updateData.releaseDate) {
-        try {
-          directUpdateData.releaseDate = new Date(updateData.releaseDate);
-        } catch (e) {
-          console.error(
-            'Invalid date format for releaseDate'
-          ); /* نادیده بگیر یا خطا بده؟ */
+        const parsedDate = new Date(updateData.releaseDate);
+        if (isNaN(parsedDate.getTime())) {
+          throw new AppError('فرمت تاریخ انتشار معتبر نیست.', 400);
         }
+        directUpdateData.releaseDate = parsedDate;
       }
       // تبدیل اعداد رشته‌ای (اگر از فرم آمده باشند)
       else if (key === 'runtime' && updateData.runtime)
@@ -633,7 +610,7 @@ export const updateMovieService = async (movieId, updateData, user) => {
       relationUpdates.genres = {
         set: updateData.genreIds.map((id) => ({ id: id })),
       };
-      console.log(
+      logger.debug(
         `Preparing to set genres for movie ${movieId} to IDs:`,
         updateData.genreIds
       );
@@ -649,7 +626,7 @@ export const updateMovieService = async (movieId, updateData, user) => {
     throw new AppError('هیچ داده معتبری برای به‌روزرسانی ارائه نشده است.', 400); // 400
   }
   // 4. Movie Updating in dataBase
-  console.log(
+  logger.debug(
     `Updating movie ${movieId} with direct data:`,
     directUpdateData,
     'and relation updates:',
@@ -657,8 +634,8 @@ export const updateMovieService = async (movieId, updateData, user) => {
   );
   try {
     const finalUpdateData = { ...directUpdateData, ...relationUpdates };
-    console.log('--- Final Data for prisma.movie.update ---');
-    console.log(JSON.stringify(finalUpdateData, null, 2));
+    logger.debug('--- Final Data for prisma.movie.update ---');
+    logger.debug(JSON.stringify(finalUpdateData, null, 2));
     const updatedMovie = await prisma.movie.update({
       where: { id: movieId },
       data: finalUpdateData,
@@ -689,10 +666,10 @@ export const updateMovieService = async (movieId, updateData, user) => {
         addedBy: { select: { id: true, name: true, email: true } },
       },
     });
-    console.log(`Movie ${movieId} updated successfully.`);
+    logger.debug(`Movie ${movieId} updated successfully.`);
     return updatedMovie;
   } catch (error) {
-    console.error(`Error updating movie ${movieId} in DB:`, error);
+    logger.error(`Error updating movie ${movieId} in DB:`, error);
     // throw new AppError("خطا در به‌روزرسانی فیلم در دیتابیس.", 500);
     throw error;
   }
@@ -714,7 +691,7 @@ export const updateMovieImageService = async (
   fileObject,
   imageType
 ) => {
-  console.log(
+  logger.debug(
     `Attempting to update ${imageType} for movie ${movieId} by user ${userId}`
   );
   // 1. find movie for check access
@@ -738,19 +715,20 @@ export const updateMovieImageService = async (
       const folder =
         imageType === 'poster' ? 'parsflix_posters' : 'parsflix_backdrops';
       const public_id = `movie_${movieId}_${imageType}`;
-      console.log(
+      logger.debug(
         `Uploading to Cloudinary folder: ${folder}, public_id: ${public_id}`
       );
       const uploadStream = cloudinary.uploader.upload_stream(
         {
           folder: folder,
           public_id: public_id,
-          overwrite: true /*, resource_type: 'auto' */,
+          overwrite: true,
+          resource_type: 'image',
         },
         (error, result) => {
-          console.log('--- Cloudinary Image Update Callback Executed ---');
-          console.log('Error:', JSON.stringify(error, null, 2));
-          console.log('Result:', JSON.stringify(result, null, 2));
+          logger.debug('--- Cloudinary Image Update Callback Executed ---');
+          logger.debug('Error:', JSON.stringify(error, null, 2));
+          logger.debug('Result:', JSON.stringify(result, null, 2));
           if (error)
             return reject(
               new Error(
@@ -770,10 +748,10 @@ export const updateMovieImageService = async (
   };
   // 4. Upload image to Cloudinary
   try {
-    console.log(`Uploading ${imageType} to Cloudinary...`);
+    logger.debug(`Uploading ${imageType} to Cloudinary...`);
     const uploadResult = await uploadToCloudinary(fileObject.buffer);
     const newImageUrl = uploadResult.secure_url;
-    console.log(`${imageType} uploaded successfully: ${newImageUrl}`);
+    logger.debug(`${imageType} uploaded successfully: ${newImageUrl}`);
     // 5. Update movie record in DB
     const fieldToUpdate =
       imageType === 'poster' ? 'posterPath' : 'backdropPath';
@@ -809,10 +787,10 @@ export const updateMovieImageService = async (
         addedBy: { select: { id: true, name: true, email: true } },
       },
     });
-    console.log(`Movie ${movieId} ${fieldToUpdate} updated in DB.`);
+    logger.debug(`Movie ${movieId} ${fieldToUpdate} updated in DB.`);
     return updatedMovie;
   } catch (error) {
-    console.error(`Error in updateMovieImageService for ${imageType}:`, error);
+    logger.error(`Error in updateMovieImageService for ${imageType}:`, error);
     // B9: this catch used to re-wrap EVERYTHING as 500 — including the
     // 404/403 AppErrors thrown above, so a forbidden poster upload
     // surfaced as a server error. Operational errors pass through now.

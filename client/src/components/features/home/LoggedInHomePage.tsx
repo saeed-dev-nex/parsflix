@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Box, Container } from '@mui/material';
+import { Alert, Box, Container, Typography } from '@mui/material';
 
 import HeroSlider from '../../pageContent/HeroSlider';
 import ContentCarousel from '@/components/pageContent/ContentCarousel';
@@ -13,7 +13,7 @@ interface LoggedInHomePageProps {
   heroItems: MediaItem[];
   trendingMovies: MediaItem[];
   recommendedShows: MediaItem[];
-  featuredItem: MediaItem;
+  featuredItem: MediaItem | null;
   isLoadingHero: boolean;
   top10Movies: MediaItem[];
   top10Series: MediaItem[];
@@ -41,14 +41,29 @@ export default function LoggedInHomePage({
   isLoadingTopSeries,
   upcomingMovies,
   upcomingSeries,
+  homepageError,
 }: LoggedInHomePageProps) {
-  // const featuredItem = mockHeroData[1] || mockTrendingMovies[0];
+  const heroFailed = !isLoadingHero && heroItems.length === 0;
   return (
     <Box sx={{ bgcolor: '#141414', minHeight: '100vh', width: '100%' }}>
-      <HeroSlider
-        items={heroItems}
-        isLoading={isLoadingHero}
-      />
+      {heroFailed ? (
+        // هیرو داده‌ای ندارد (مثلاً واکشی ناموفق بوده): به‌جای صفحه خالی،
+        // یک وضعیت خطا/خالی لطیف نشان بده و بقیه بخش‌ها را رندر کن.
+        <Container maxWidth='xl' sx={{ pt: 4 }}>
+          {homepageError ? (
+            <Alert severity='error'>{homepageError}</Alert>
+          ) : (
+            <Typography sx={{ color: 'grey.400', textAlign: 'center', py: 4 }}>
+              در حال حاضر محتوای ویژه‌ای برای نمایش وجود ندارد.
+            </Typography>
+          )}
+        </Container>
+      ) : (
+        <HeroSlider
+          items={heroItems}
+          isLoading={isLoadingHero}
+        />
+      )}
 
       <Container
         maxWidth='xl'

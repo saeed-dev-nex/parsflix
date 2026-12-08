@@ -7,7 +7,7 @@ import {
   uploadSeasonPosterController,
 } from '../../controllers/admin/seasonController.js';
 import { Role } from '@prisma/client';
-import upload from '../../middlewares/uploadMiddleware.js';
+import upload, { verifyImageContent } from '../../middlewares/uploadMiddleware.js';
 const router = express.Router();
 
 // دسترسی به تمام روت‌های فصل نیازمند ادمین بودن است
@@ -24,6 +24,7 @@ router.put(
   '/:id/poster',
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('posterImage'),
+  verifyImageContent,
   uploadSeasonPosterController
 );
 

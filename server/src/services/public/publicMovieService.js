@@ -3,6 +3,7 @@ import prisma from '../../config/db.js';
 import { MovieStatus, CreditType } from '@prisma/client';
 import { parsePagination } from '../../utils/pagination.js';
 import { mapToMediaItem } from './contentService.js';
+import logger from '../../utils/logger.js';
 
 /**
  *  service for get list of public movies Published status
@@ -29,7 +30,7 @@ export const getPublicMoviesService = async ({
   year = null,
   minImdbRating = null,
 }) => {
-  console.log(
+  logger.debug(
     `[Public Service] Fetching movies list with options:, ${
       (page,
       limit,
@@ -126,7 +127,7 @@ export const getPublicMoviesService = async ({
     const totalMovies = await prisma.movie.count({ where: whereCondition });
     const totalPages = Math.ceil(totalMovies / take);
 
-    console.log(
+    logger.debug(
       `[Public Service] Found ${movies.length} public movies (Total: ${totalMovies})`
     );
     return {
@@ -137,7 +138,7 @@ export const getPublicMoviesService = async ({
       limit: take,
     };
   } catch (error) {
-    console.error('[Public Service] Error fetching public movies list:', error);
+    logger.error('[Public Service] Error fetching public movies list:', error);
     // B9: operational errors (e.g. a 400) must not be re-wrapped as 500.
     if (error instanceof AppError) throw error;
     throw new AppError('خطا در واکشی لیست فیلم‌ها برای نمایش عمومی.', 500);
@@ -147,8 +148,14 @@ export const getPublicMoviesService = async ({
 /**
  * سرویس برای دریافت گزینه‌های فیلتر فیلم‌ها (ژانرها، سال‌ها و...)
  */
+let filterOptionsCache = { data: null, expiresAt: 0 };
+const FILTER_OPTIONS_TTL_MS = 10 * 60 * 1000;
+
 export const getMovieFilterOptionsService = async () => {
-  console.log('[Public Movie Service] Fetching filter options...');
+  if (filterOptionsCache.data && filterOptionsCache.expiresAt > Date.now()) {
+    return filterOptionsCache.data;
+  }
+  logger.debug('[Public Movie Service] Fetching filter options...');
   try {
     const genresPromise = prisma.genre.findMany({
       where: {
@@ -162,16 +169,14 @@ export const getMovieFilterOptionsService = async () => {
       orderBy: { name: 'asc' },
     });
 
-    // واکشی سال‌های منحصربفرد از فیلم‌های منتشر شده
-    // این کوئری ممکن است برای دیتابیس‌های بزرگ سنگین باشد
-    const yearsPromise = prisma.movie.groupBy({
-      by: ['releaseDate'], // گروه بندی بر اساس تاریخ کامل
-      where: {
-        status: { in: [MovieStatus.PUBLISHED, MovieStatus.ARCHIVED] },
-        releaseDate: { not: null },
-      },
-      orderBy: { releaseDate: 'desc' },
-    });
+    // Distinct years via a raw YEAR() query (groupBy over the full
+    // timestamp returned one group per movie).
+    const yearsPromise = prisma.$queryRaw`
+      SELECT DISTINCT YEAR(releaseDate) AS year
+      FROM movies
+      WHERE status IN ('PUBLISHED', 'ARCHIVED') AND releaseDate IS NOT NULL
+      ORDER BY year DESC
+    `;
 
     // واکشی کشورهای منحصربفرد (اگر فیلد countryOfOrigin دارید)
     const countriesPromise = prisma.movie.findMany({
@@ -193,14 +198,9 @@ export const getMovieFilterOptionsService = async () => {
       countriesPromise,
     ]);
 
-    // استخراج سال‌های منحصربفرد از تاریخ‌ها
-    const uniqueYears = [
-      ...new Set(
-        distinctYearDates.map((item) =>
-          new Date(item.releaseDate).getFullYear()
-        )
-      ),
-    ].sort((a, b) => b - a); // مرتب‌سازی نزولی سال‌ها
+    const uniqueYears = distinctYearDates
+      .map((row) => Number(row.year))
+      .filter((y) => !isNaN(y));
 
     const uniqueCountries = distinctCountries
       .map((c) => c.countryOfOrigin)
@@ -213,13 +213,13 @@ export const getMovieFilterOptionsService = async () => {
       countries: uniqueCountries,
       // می‌توانید رنج امتیاز IMDb را هم اضافه کنید
     };
-    console.log(
-      '[Public Movie Service] Filter options fetched:',
-      filterOptions
-    );
+    filterOptionsCache = {
+      data: filterOptions,
+      expiresAt: Date.now() + FILTER_OPTIONS_TTL_MS,
+    };
     return filterOptions;
   } catch (error) {
-    console.error(
+    logger.error(
       '[Public Movie Service] Error fetching filter options:',
       error
     );
@@ -233,7 +233,7 @@ export const getMovieFilterOptionsService = async () => {
  * @returns {Promise<object>} - Promise that resolves to an object containing movie details
  */
 export const getPublicMovieDetailsByIdService = async (id) => {
-  console.log(
+  logger.debug(
     `[Public Service] Fetching public details for movie ID/TMDB_ID/Slug: ${id}`
   );
   try {
@@ -307,14 +307,14 @@ export const getPublicMovieDetailsByIdService = async (id) => {
     if (!publiclyVisibleStatuses.includes(movie.status)) {
       throw new AppError(
         'این فیلم در حال حاضر برای نمایش عمومی در دسترس نیست.',
-        403
+        404
       ); //  404
     }
 
-    console.log(`[Public Service] Public movie details found for '${id}'`);
+    logger.debug(`[Public Service] Public movie details found for '${id}'`);
     return movie;
   } catch (error) {
-    console.error(
+    logger.error(
       `[Public Service] Error fetching public movie details for '${id}':`,
       error
     );
@@ -337,7 +337,7 @@ export const getNewestMoviesSliderService = async (limit = 10) => {
   // B10: the controller passes parseInt(req.query.limit) which may be NaN
   // or huge — sanitize here as well.
   const { take } = parsePagination({ limit }, { defaultLimit: 10 });
-  console.log('[ContentService] Fetching newest movies for slider...');
+  logger.debug('[ContentService] Fetching newest movies for slider...');
   try {
     const movies = await prisma.movie.findMany({
       where: {

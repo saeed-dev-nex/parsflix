@@ -10,6 +10,7 @@ import episodeRoutes from './admin/episodeRoutes.js';
 import publicMovieRoutes from './public/publicMovieRoutes.js';
 import publicSeriesRoutes from './public/publicSeriesRoutes.js';
 import contentRoutes from './public/contentRoutes.js';
+import communityRoutes from './community/communityRoutes.js';
 const router = express.Router();
 
 // a rout for API test
@@ -32,4 +33,6 @@ router.use('/episodes', episodeRoutes);
 router.use('/public-movies', publicMovieRoutes);
 router.use('/public-series', publicSeriesRoutes);
 router.use('/content', contentRoutes);
+// Community (comments + ratings)
+router.use('/', communityRoutes);
 export default router;

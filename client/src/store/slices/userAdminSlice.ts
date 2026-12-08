@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import type { ApiError } from '@/lib/apiHelper';
 import {
   AdminUsersApiResponse,
@@ -34,7 +35,7 @@ export const fetchAdminUsers = createAsyncThunk<
   'userAdmin/fetchUsers',
   async (params = { page: 1, limit: 10 }, { rejectWithValue }) => {
     try {
-      console.log('Fetching admin users with params:', params);
+      logger.debug('Fetching admin users with params:', params);
       // Convert params to a Record<string, string | number | boolean | null | undefined>
       const queryParams = Object.fromEntries(
         Object.entries(params).filter((entry) => entry[1] != null)
@@ -52,7 +53,7 @@ export const fetchAdminUsers = createAsyncThunk<
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Error fetching admin users:', apiError);
+      logger.error('Error fetching admin users:', apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در واکشی لیست کاربران',
         code: apiError.code,
@@ -68,7 +69,7 @@ export const blockUserAdmin = createAsyncThunk<User, BlockUserPayload>( // خر�
   'userAdmin/blockUser',
   async ({ userId, reason }, { rejectWithValue }) => {
     try {
-      console.log(`Attempting to block user ${userId} with reason: ${reason}`);
+      logger.debug(`Attempting to block user ${userId} with reason: ${reason}`);
       const responseData = await apiPut(`/admin/users/${userId}/block`, {
         reason,
       });
@@ -89,7 +90,7 @@ export const unblockUserAdmin = createAsyncThunk<User, string>( // ورودی: u
   'userAdmin/unblockUser',
   async (userId, { rejectWithValue }) => {
     try {
-      console.log(`Attempting to unblock user ${userId}`);
+      logger.debug(`Attempting to unblock user ${userId}`);
       const responseData = await apiPut(`/admin/users/${userId}/unblock`, {}); // بدنه خالی
       if (responseData?.status === 'success' && responseData?.data?.user) {
         return responseData.data.user as User;

@@ -19,9 +19,9 @@ const ALLOWED_IMAGE_TYPES = {
 // filter the files for only picture files
 const fileFilter = (req, file, cb) => {
   const allowedExtensions = ALLOWED_IMAGE_TYPES[file.mimetype];
-  const extension = (file.originalname || "")
-    .slice(file.originalname.lastIndexOf("."))
-    .toLowerCase();
+  const dotIndex = (file.originalname || "").lastIndexOf(".");
+  const extension =
+    dotIndex > 0 ? file.originalname.slice(dotIndex).toLowerCase() : "";
   if (allowedExtensions && allowedExtensions.includes(extension)) {
     cb(null, true);
   } else {
@@ -39,5 +39,39 @@ const limits = {
   fileSize: 1024 * 1024 * 5, // 5MB
 };
 const upload = multer({ storage, fileFilter, limits });
+
+// Magic-byte verification, run AFTER multer (memory storage keeps the
+// buffer). Mimetype + extension are both client-supplied and spoofable;
+// the file's own signature is not. A mismatch means the upload is not
+// really the image it claims to be.
+const IMAGE_SIGNATURES = [
+  { type: 'image/jpeg', test: (b) => b.length > 2 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { type: 'image/png', test: (b) => b.length > 3 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
+  { type: 'image/gif', test: (b) => b.length > 2 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 },
+  {
+    type: 'image/webp',
+    test: (b) =>
+      b.length > 11 &&
+      b.toString('ascii', 0, 4) === 'RIFF' &&
+      b.toString('ascii', 8, 12) === 'WEBP',
+  },
+];
+
+export const verifyImageContent = (req, res, next) => {
+  const files = [];
+  if (req.file) files.push(req.file);
+  if (Array.isArray(req.files)) files.push(...req.files);
+  else if (req.files && typeof req.files === 'object') {
+    for (const list of Object.values(req.files)) files.push(...list);
+  }
+  for (const file of files) {
+    if (!file.buffer) continue;
+    const matched = IMAGE_SIGNATURES.find((sig) => sig.test(file.buffer));
+    if (!matched || matched.type !== file.mimetype) {
+      return next(new AppError('محتوای فایل با نوع اعلام‌شده مطابقت ندارد.', 400));
+    }
+  }
+  next();
+};
 
 export default upload;

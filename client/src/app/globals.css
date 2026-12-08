@@ -1,5 +1,5 @@
-@import 'tailwindcss';
-
+/* Tailwind حذف شد: هیچ کلاس Tailwind در src استفاده نمی‌شد و کل
+   استایل‌دهی با MUI/Emotion انجام می‌شود. */
 :root {
   --font-vazir: 'Vazirmatn', sans-serif; /* تعریف متغیر فونت وزیرمتن */
 }

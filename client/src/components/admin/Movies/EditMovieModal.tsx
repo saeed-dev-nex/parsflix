@@ -1,5 +1,6 @@
 // client/src/components/admin/EditMovieModal.tsx
 'use client';
+import { logger } from '@/lib/logger';
 
 import type { ApiError } from '@/lib/apiHelper';
 import React, { useState, useEffect, useMemo, useRef, ChangeEvent } from 'react';
@@ -100,7 +101,7 @@ export default function EditMovieModal({
   // واکشی جزئیات فیلم و لیست کل ژانرها
   useEffect(() => {
     if (open && movieId) {
-      console.log(`EditModal: Fetching details for movie ID: ${movieId}`);
+      logger.debug(`EditModal: Fetching details for movie ID: ${movieId}`);
       dispatch(fetchMovieById(movieId));
       // فقط یک بار ژانرها را واکشی کن یا اگر خالی هستند
       if (!allGenres || allGenres.length === 0) {
@@ -123,7 +124,7 @@ export default function EditMovieModal({
   // پر کردن فرم و لیست ژانرها پس از واکشی موفق
   useEffect(() => {
     if (movieDetails && movieDetails.id === movieId) {
-      console.log('EditModal: Populating form with details', movieDetails);
+      logger.debug('EditModal: Populating form with details', movieDetails);
       const loadedData: MovieEditFormData = {
         title: movieDetails.title || '',
         originalTitle: movieDetails.originalTitle || '',
@@ -151,13 +152,24 @@ export default function EditMovieModal({
       initialFormStateRef.current = loadedData;
       initialGenreIdsRef.current = loadedGenreIds;
     }
+  }, [movieDetails, movieId]);
+
+  // آزادسازی blob URLهای پیش‌نمایش: افکت اختصاصی روی خود مقادیر، تا با
+  // هر تغییر مقدار قبلی revoke شود و در unmount هم نشت حافظه نداشته
+  // باشیم (قبلاً داخل cleanup افکت پرکردن فرم بود و exhaustive-deps
+  // هشدار می‌داد).
+  useEffect(() => {
     return () => {
       if (posterPreview && posterPreview.startsWith('blob:'))
         URL.revokeObjectURL(posterPreview);
+    };
+  }, [posterPreview]);
+  useEffect(() => {
+    return () => {
       if (backdropPreview && backdropPreview.startsWith('blob:'))
         URL.revokeObjectURL(backdropPreview);
     };
-  }, [movieDetails, movieId]);
+  }, [backdropPreview]);
 
   // بررسی اینکه آیا تغییری در فرم رخ داده است
   const isFormDirty = useMemo(() => {
@@ -336,17 +348,17 @@ export default function EditMovieModal({
       }
     });
 
-    console.log('Submitting update for movie:', movieId, updateData);
+    logger.debug('Submitting update for movie:', movieId, updateData);
     const resultAction = await dispatch(updateMovie({ movieId, updateData }));
 
     if (updateMovie.fulfilled.match(resultAction)) {
-      console.log('Update successful');
+      logger.debug('Update successful');
       onSuccess(); // رفرش لیست در والد
       onClose(); // بستن مودال
       // پیام موفقیت در اسنک بار والد نمایش داده می‌شود (از طریق Redux state)
     } else {
       // خطا توسط Redux مدیریت و در Alert نمایش داده می‌شود
-      console.error('Update failed:', resultAction.payload);
+      logger.error('Update failed:', resultAction.payload);
       setSnackbar({
         open: true,
         message:
@@ -801,6 +813,7 @@ export default function EditMovieModal({
                     }}
                   />
                 ) : posterPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- پیش‌نمایش blob لوکال؛ next/image از blob URL پشتیبانی نمی‌کند
                   <img
                     src={posterPreview}
                     alt='پیش‌نمایش پوستر'
@@ -871,6 +884,7 @@ export default function EditMovieModal({
                     }}
                   />
                 ) : backdropPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- پیش‌نمایش blob لوکال؛ next/image از blob URL پشتیبانی نمی‌کند
                   <img
                     src={backdropPreview}
                     alt='پیش‌نمایش بک‌دراپ'

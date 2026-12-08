@@ -2,12 +2,14 @@ import {
   getPublicSeriesDetailsService,
   getPublicSeriesService,
 } from '../../services/public/publicSeriesService.js';
+import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 /**
  * کنترلر برای دریافت لیست سریال‌های عمومی
  */
 export const getPublicSeriesList = async (req, res, next) => {
-  console.log('--- Entered getPublicSeriesList Controller ---');
+  logger.debug('--- Entered getPublicSeriesList Controller ---');
   try {
     const { page, limit, sortBy, sortOrder, genreId, search } = req.query;
     const result = await getPublicSeriesService({
@@ -15,8 +17,8 @@ export const getPublicSeriesList = async (req, res, next) => {
       limit: limit ? parseInt(limit, 10) : undefined,
       sortBy: sortBy,
       sortOrder: sortOrder,
-      // genreId: genreId as string,
-      // search: search as string,
+      genreId: genreId,
+      search: search,
     });
     res.status(200).json({ status: 'success', data: result });
   } catch (error) {
@@ -28,7 +30,7 @@ export const getPublicSeriesList = async (req, res, next) => {
  * کنترلر برای دریافت جزئیات یک سریال عمومی
  */
 export const getPublicSeriesDetails = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered getPublicSeriesDetails Controller for ID: ${req.params.idOrTmdbId} ---`
   );
   try {

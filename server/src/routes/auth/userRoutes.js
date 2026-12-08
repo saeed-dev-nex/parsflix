@@ -1,13 +1,18 @@
 import express from 'express';
 // Middlewares
 import { protect } from '../../middlewares/authMiddleware.js'; // فقط protect لازم است
-import upload from '../../middlewares/uploadMiddleware.js';
+import upload, { verifyImageContent } from '../../middlewares/uploadMiddleware.js';
 // Controllers
 import {
   updateUserProfileController,
   getUserProfile,
   uploadProfilePictureController,
-} from '../../controllers/admin/userController.js';
+} from '../../controllers/user/userController.js';
+import {
+  getFavoritesController,
+  addFavoriteController,
+  removeFavoriteController,
+} from '../../controllers/user/favoritesController.js';
 // Validation
 import { validate } from '../../middlewares/validationMiddleware.js';
 import { updateProfileSchema } from '../../validations/userValidation.js';
@@ -30,7 +35,14 @@ router.put(
 router.put(
   '/profile/picture',
   upload.single('profilePicture'),
+  verifyImageContent,
   uploadProfilePictureController
 );
+
+// Favorites (movies / series / actors) — the schema relations existed
+// since the first version with no routes consuming them.
+router.get('/favorites', getFavoritesController);
+router.post('/favorites/:type/:id', addFavoriteController);
+router.delete('/favorites/:type/:id', removeFavoriteController);
 
 export default router;

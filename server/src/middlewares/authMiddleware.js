@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import { verifyToken } from "../utils/jwtHelper.js";
 import prisma from "../config/db.js";
 import AppError from "../utils/AppError.js";
+import logger from '../utils/logger.js';
 
 export const protect = async (req, res, next) => {
   let token;
@@ -37,6 +38,7 @@ export const protect = async (req, res, next) => {
         isActivated: true,
         isBlocked: true,
         blockReason: true,
+        tokenVersion: true,
         createdAt: true,
         dateOfBirth: true,
         gender: true,
@@ -56,6 +58,14 @@ export const protect = async (req, res, next) => {
         new AppError("کاربری که این توکن به آن تعلق دارد دیگر وجود ندارد.", 401)
       );
     }
+    // 6b. Session revocation: the token carries the tokenVersion from
+    // issue time. Logout, password reset and admin block bump the row's
+    // version, which invalidates every previously issued token here.
+    if ((decodedPayload.tokenVersion ?? 0) !== (currentUser.tokenVersion ?? 0)) {
+      return next(
+        new AppError("نشست شما منقضی شده است. لطفاً دوباره وارد شوید.", 401)
+      );
+    }
     // 7. if user not found, return 403 Unauthorized
     if (!currentUser.isActivated) {
       return next(new AppError("حساب کاربری شما فعال نشده است.", 403));
@@ -73,7 +83,7 @@ export const protect = async (req, res, next) => {
     // 10. Proceed to next middleware or route handler
     next();
   } catch (error) {
-    console.error(
+    logger.error(
       "--- Error caught in protect middleware catch block: ---",
       error.name,
       error.message
@@ -91,6 +101,41 @@ export const protect = async (req, res, next) => {
     // next(new AppError('خطای داخلی در فرآیند احراز هویت.', 500));
     next(error); // ارسال خطای اصلی به error handler
   }
+};
+
+// Optional auth: attaches req.user when a valid session cookie exists,
+// otherwise continues as a guest (never rejects). Used by endpoints that
+// are public but personalize when logged in (e.g. rating summaries).
+export const optionalAuth = async (req, res, next) => {
+  const token = req.cookies?.authToken;
+  if (!token) return next();
+  try {
+    const decodedPayload = verifyToken(token);
+    if (!decodedPayload?.userId) return next();
+    const currentUser = await prisma.user.findUnique({
+      where: { id: decodedPayload.userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        isActivated: true,
+        isBlocked: true,
+        tokenVersion: true,
+      },
+    });
+    if (
+      currentUser &&
+      currentUser.isActivated &&
+      !currentUser.isBlocked &&
+      (decodedPayload.tokenVersion ?? 0) === (currentUser.tokenVersion ?? 0)
+    ) {
+      req.user = currentUser;
+    }
+  } catch {
+    // Invalid/expired token on a public route: proceed as guest.
+  }
+  next();
 };
 
 // تابع restrictTo بدون تغییر (اگر نیاز دارید)

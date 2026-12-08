@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 import AppError from '../../utils/AppError.js';
 import streamifier from 'streamifier';
 import cloudinary from '../../config/cloudinary.js';
+import logger from '../../utils/logger.js';
 // import { uploadImageFromUrl } from './cloudinaryService.js'; // یا مسیر دیگر
 // import { UploadApiResponse } from 'cloudinary';
 /**
@@ -13,7 +14,7 @@ import cloudinary from '../../config/cloudinary.js';
  * @returns {Promise<object>} - فصل آپدیت شده
  */
 export const updateSeasonService = async (seasonId, updateData, user) => {
-  console.log(`Admin ${user.id} attempting to update season ${seasonId}`);
+  logger.debug(`Admin ${user.id} attempting to update season ${seasonId}`);
 
   // ۱. پیدا کردن فصل و سریال والد برای بررسی دسترسی
   const season = await prisma.season.findUnique({
@@ -44,9 +45,11 @@ export const updateSeasonService = async (seasonId, updateData, user) => {
   for (const key of Object.keys(updateData)) {
     if (allowedFields.includes(key) && updateData[key] !== undefined) {
       if (key === 'airDate' && updateData.airDate) {
-        try {
-          dataToUpdate.airDate = new Date(updateData.airDate);
-        } catch (e) {}
+        const parsedDate = new Date(updateData.airDate);
+        if (isNaN(parsedDate.getTime())) {
+          throw new AppError('فرمت تاریخ پخش معتبر نیست.', 400);
+        }
+        dataToUpdate.airDate = parsedDate;
       } else {
         dataToUpdate[key] = updateData[key];
       }
@@ -58,7 +61,7 @@ export const updateSeasonService = async (seasonId, updateData, user) => {
   }
 
   // ۴. آپدیت فصل در دیتابیس
-  console.log(`Updating season ${seasonId} with data:`, dataToUpdate);
+  logger.debug(`Updating season ${seasonId} with data:`, dataToUpdate);
   try {
     const updatedSeason = await prisma.season.update({
       where: { id: seasonId },
@@ -74,10 +77,10 @@ export const updateSeasonService = async (seasonId, updateData, user) => {
         episodeCount: true,
       },
     });
-    console.log(`Season ${seasonId} updated successfully.`);
+    logger.debug(`Season ${seasonId} updated successfully.`);
     return updatedSeason;
   } catch (error) {
-    console.error(`Error updating season ${seasonId} in DB:`, error);
+    logger.error(`Error updating season ${seasonId} in DB:`, error);
     throw new AppError('خطا در به‌روزرسانی فصل در دیتابیس.', 500);
   }
 };
@@ -96,7 +99,7 @@ export const updateSeasonPosterService = async (
   userRole,
   fileObject
 ) => {
-  console.log(
+  logger.debug(
     `[Update Season Poster] Attempting for Season ID: ${seasonId} by User: ${userId} (Role: ${userRole})`
   );
 
@@ -138,7 +141,7 @@ export const updateSeasonPosterService = async (
       // ساخت یک public_id یکتا برای بازنویسی عکس قبلی فصل (اگر وجود داشت)
       const public_id = `series_${season.series.tmdbId}_season_${season.seasonNumber}_poster`;
 
-      console.log(
+      logger.debug(
         `[Update Season Poster] Uploading to Cloudinary. Folder: ${folder}, Public ID: ${public_id}`
       );
 
@@ -147,12 +150,12 @@ export const updateSeasonPosterService = async (
           folder: folder,
           public_id: public_id,
           overwrite: true, // اگر فایلی با همین public_id بود، بازنویسی کن
-          // resource_type: 'auto' // شناسایی خودکار نوع فایل
+          resource_type: 'image',
         },
         (error, result) => {
-          console.log('--- Cloudinary Season Poster Callback Executed ---');
-          console.log('Cloudinary Error:', JSON.stringify(error, null, 2));
-          console.log('Cloudinary Result:', JSON.stringify(result, null, 2));
+          logger.debug('--- Cloudinary Season Poster Callback Executed ---');
+          logger.debug('Cloudinary Error:', JSON.stringify(error, null, 2));
+          logger.debug('Cloudinary Result:', JSON.stringify(result, null, 2));
 
           if (error) {
             return reject(
@@ -175,7 +178,7 @@ export const updateSeasonPosterService = async (
       );
 
       uploadStream.on('error', (streamError) => {
-        console.error(
+        logger.error(
           '!!! Cloudinary raw stream error event (Season Poster):',
           streamError
         );
@@ -198,7 +201,7 @@ export const updateSeasonPosterService = async (
   try {
     const uploadResult = await uploadToCloudinary(fileObject.buffer);
     const newImageUrl = uploadResult.secure_url;
-    console.log(
+    logger.debug(
       `[Update Season Poster] Season poster uploaded to Cloudinary: ${newImageUrl}`
     );
 
@@ -218,12 +221,12 @@ export const updateSeasonPosterService = async (
         seriesId: true, // برای اینکه کلاینت بداند کدام سریال آپدیت شده
       },
     });
-    console.log(
+    logger.debug(
       `[Update Season Poster] Season ${seasonId} posterPath updated in DB.`
     );
     return updatedSeason;
   } catch (error) {
-    console.error(
+    logger.error(
       `[Update Season Poster] Error during service execution:`,
       error
     );

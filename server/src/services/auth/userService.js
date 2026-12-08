@@ -2,6 +2,7 @@ import prisma from '../../config/db.js';
 import cloudinary from '../../config/cloudinary.js';
 import streamifier from 'streamifier';
 import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 /**
  * Service for update user profile data
@@ -46,7 +47,7 @@ export const updateUserProfileService = async (userId, data) => {
     });
     return updatedUser;
   } catch (error) {
-    console.error('Error updating user profile:', error);
+    logger.error('Error updating user profile:', error);
     // B9: the 400 AppError above ("no valid data") used to be swallowed by
     // this catch and replaced with a 500.
     if (error instanceof AppError) throw error;
@@ -62,35 +63,36 @@ export const updateUserProfileService = async (userId, data) => {
  */
 
 export const uploadProfilePictureService = async (userId, fileObject) => {
-  console.log(`--- Entered uploadProfilePictureService for user ${userId} ---`);
+  logger.debug(`--- Entered uploadProfilePictureService for user ${userId} ---`);
 
   // Define the promise wrapper function
   const uploadToCloudinary = (buffer) => {
     // Add buffer type and return type
     return new Promise((resolve, reject) => {
-      console.log('Starting Cloudinary upload stream...');
+      logger.debug('Starting Cloudinary upload stream...');
 
       const uploadStream = cloudinary.uploader.upload_stream(
         {
           folder: 'parsflix/profiles',
+          public_id: `user_${userId}_profile`,
           overwrite: true,
-          // resource_type: 'auto' // در صورت نیاز
+          resource_type: 'image',
         },
         (error, result) => {
           // <<< --- فقط به این callback اتکا می‌کنیم --- <<<
-          console.log('--- Cloudinary Callback Executed ---');
-          console.log(
+          logger.debug('--- Cloudinary Callback Executed ---');
+          logger.debug(
             'Cloudinary Callback - Error:',
             JSON.stringify(error, null, 2)
           );
-          console.log(
+          logger.debug(
             'Cloudinary Callback - Result:',
             JSON.stringify(result, null, 2)
           );
 
           // 1. اول خطا را بررسی کن
           if (error) {
-            console.error(
+            logger.error(
               'Rejecting promise due to error received in callback:',
               error
             );
@@ -102,7 +104,7 @@ export const uploadProfilePictureService = async (userId, fileObject) => {
           }
           // 2. اگر خطا نبود، نتیجه را بررسی کن (مخصوصا secure_url)
           if (!result || !result.secure_url) {
-            console.error(
+            logger.error(
               'Rejecting promise due to invalid result (no secure_url) received in callback.'
             );
             return reject(
@@ -112,14 +114,14 @@ export const uploadProfilePictureService = async (userId, fileObject) => {
             );
           }
           // 3. اگر خطا نبود و نتیجه معتبر بود -> موفقیت
-          console.log('Callback received valid result. Resolving promise.');
+          logger.debug('Callback received valid result. Resolving promise.');
           resolve(result); // <<< --- مستقیما Promise را Resolve کن --- <<<
         }
       ); // <<< --- پایان Callback --- <<<
 
       // همچنین به خطاهای خود استریم گوش بده
       uploadStream.on('error', (streamError) => {
-        console.error('!!! Cloudinary raw stream error event:', streamError);
+        logger.error('!!! Cloudinary raw stream error event:', streamError);
         reject(
           new Error(
             `Cloudinary Stream Error: ${
@@ -135,9 +137,9 @@ export const uploadProfilePictureService = async (userId, fileObject) => {
   }; // پایان uploadToCloudinary
 
   try {
-    console.log('Attempting await uploadToCloudinary...');
+    logger.debug('Attempting await uploadToCloudinary...');
     const uploadResult = await uploadToCloudinary(fileObject.buffer); // منتظر نتیجه Promise می‌مانیم
-    console.log(
+    logger.debug(
       'Finished await uploadToCloudinary. Result received:',
       uploadResult
     );
@@ -148,11 +150,11 @@ export const uploadProfilePictureService = async (userId, fileObject) => {
     }
 
     const newImageUrl = uploadResult.secure_url;
-    console.log(
+    logger.debug(
       `File uploaded successfully to Cloudinary, URL: ${newImageUrl}`
     );
 
-    console.log('Attempting to update user profilePictureUrl in DB...');
+    logger.debug('Attempting to update user profilePictureUrl in DB...');
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: { profilePictureUrl: newImageUrl },
@@ -169,11 +171,11 @@ export const uploadProfilePictureService = async (userId, fileObject) => {
         gender: true,
       },
     });
-    console.log('User profilePictureUrl updated in DB.');
+    logger.debug('User profilePictureUrl updated in DB.');
 
     return updatedUser;
   } catch (error) {
-    console.error(
+    logger.error(
       '!!! Error within uploadProfilePictureService try/catch:',
       error
     );

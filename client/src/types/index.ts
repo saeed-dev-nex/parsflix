@@ -560,3 +560,60 @@ export interface PublicSeriesApiResponse {
   currentPage: number;
   limit: number;
 }
+
+// Shape returned by GET /public-series/:idOrTmdbId
+// (server getPublicSeriesDetailsService).
+export interface PublicSeriesEpisode {
+  id: string;
+  episodeNumber: number;
+  title: string;
+  overview: string | null;
+  airDate: string | null;
+  runtime: number | null;
+  stillPath: string | null;
+  seasonNumber: number;
+}
+
+export interface PublicSeriesSeason {
+  id: string;
+  seasonNumber: number;
+  name: string | null;
+  overview: string | null;
+  airDate: string | null;
+  posterPath: string | null;
+  episodeCount: number | null;
+  episodes: PublicSeriesEpisode[];
+}
+
+export interface PublicSeriesCredit {
+  role: string;
+  characterName: string | null;
+  person: { id: string; name: string; imageUrl: string | null };
+}
+
+export interface PublicSeriesDetails {
+  id: string;
+  tmdbId: number;
+  title: string;
+  originalTitle: string | null;
+  tagline: string | null;
+  description: string | null;
+  firstAirDate: string | null;
+  lastAirDate: string | null;
+  status: string;
+  tmdbStatus: string | null;
+  type: string | null;
+  originalLanguage: string | null;
+  popularity: number | null;
+  numberOfSeasons: number | null;
+  numberOfEpisodes: number | null;
+  homepage: string | null;
+  adult: boolean | null;
+  posterPath: string | null;
+  backdropPath: string | null;
+  imdbRating: number | null;
+  rottenTomatoesScore: number | null;
+  genres: { id: string; name: string; imageUrl: string | null }[];
+  seasons: PublicSeriesSeason[];
+  credits: PublicSeriesCredit[];
+}

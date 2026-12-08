@@ -1,5 +1,6 @@
 // client/src/app/(admin)/admin/page.tsx
 'use client';
+import { logger } from '@/lib/logger';
 
 import React, { useEffect, useState } from 'react';
 import { Grid, Card, CardContent, Typography, Box, Fade, Alert, CircularProgress, List, ListItem, ListItemText, Tabs, Tab } from '@mui/material';
@@ -35,7 +36,7 @@ export default function AdminDashboardPage() {
   const recentUsers = useSelector(selectRecentUsers);
   const recentMovies = useSelector(selectRecentMovies);
   const recentSeries = useSelector(selectRecentSeries);
-  console.log('🚀 ~ AdminDashboardPage ~ recentMovies:', recentMovies);
+  logger.debug('🚀 ~ AdminDashboardPage ~ recentMovies:', recentMovies);
   const isLoadingStats = useSelector(selectDashboardIsLoadingStats);
   const isLoadingActivities = useSelector(selectDashboardIsLoadingActivities);
   const error = useSelector(selectDashboardError);
@@ -48,12 +49,12 @@ export default function AdminDashboardPage() {
       series: [...recentSeries],
     },
   ];
-  console.log('🚀 ~ AdminDashboardPage ~ recentActivities:', recentActivities);
+  logger.debug('🚀 ~ AdminDashboardPage ~ recentActivities:', recentActivities);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setActiveTab(newValue);
   };
-  console.log('recent Series -----> ', recentSeries);
+  logger.debug('recent Series -----> ', recentSeries);
 
   useEffect(() => {
     dispatch(fetchDashboardStats());
@@ -62,7 +63,7 @@ export default function AdminDashboardPage() {
       dispatch(clearDashboardError());
     }; // پاک کردن خطا هنگام خروج
   }, [dispatch]);
-  console.log('🚀 ~ AdminDashboardPage ~ stats:', stats);
+  logger.debug('🚀 ~ AdminDashboardPage ~ stats:', stats);
 
   return (
     <Box>

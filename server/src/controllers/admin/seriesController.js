@@ -7,12 +7,14 @@ import {
   updateSeriesService,
 } from '../../services/admin/seriesService.js'; // ایمپورت سرویس سریال
 import { searchTmdbSeries } from '../../services/admin/tmdbService.js';
+import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 /**
  * کنترلر برای دریافت لیست سریال‌ها
  */
 export const getAllSeriesController = async (req, res, next) => {
-  console.log('--- Entered getAllSeriesController ---');
+  logger.debug('--- Entered getAllSeriesController ---');
   try {
     const { page, limit, sortBy, sortOrder /*, filter params? */ } = req.query;
     const user = req.user; // کاربر ادمین از protect
@@ -39,7 +41,7 @@ export const getAllSeriesController = async (req, res, next) => {
  * کنترلر برای جستجوی سریال در TMDB
  */
 export const searchTmdbSeriesController = async (req, res, next) => {
-  console.log('--- Entered searchTmdbSeriesController ---');
+  logger.debug('--- Entered searchTmdbSeriesController ---');
   try {
     const { query, page } = req.query;
     if (!query) {
@@ -58,7 +60,7 @@ export const searchTmdbSeriesController = async (req, res, next) => {
  * کنترلر برای دریافت جزئیات یک سریال بر اساس ID
  */
 export const getSeriesByIdController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered getSeriesByIdController for ID: ${req.params.id} ---`
   );
   try {
@@ -83,11 +85,11 @@ export const getSeriesByIdController = async (req, res, next) => {
  * کنترلر برای ایجاد سریال جدید با استفاده از TMDB ID
  */
 export const createSeriesController = async (req, res, next) => {
-  console.log('--- Entered createSeriesController ---');
+  logger.debug('--- Entered createSeriesController ---');
   try {
     // داده‌های ورودی (tmdbId, status?) توسط validate(createSeriesSchema) تایید شده‌اند
     const inputData = req.body;
-    console.log('Received validated input data for create series:', inputData);
+    logger.debug('Received validated input data for create series:', inputData);
 
     const userId = req.user?.id; // ID ادمین از protect middleware
     if (!userId) {
@@ -95,11 +97,11 @@ export const createSeriesController = async (req, res, next) => {
     }
 
     // فراخوانی سرویس اصلی ایجاد سریال
-    console.log(
+    logger.debug(
       `Calling createSeriesService with TMDB ID: ${inputData.tmdbId} by User ID: ${userId}`
     );
     const newSeries = await createSeriesService(inputData, userId);
-    console.log('createSeriesService finished successfully.');
+    logger.debug('createSeriesService finished successfully.');
 
     // ارسال پاسخ موفقیت آمیز 201 Created
     res.status(201).json({
@@ -110,7 +112,7 @@ export const createSeriesController = async (req, res, next) => {
       },
     });
   } catch (error) {
-    console.error('!!! Error in createSeriesController:', error);
+    logger.error('!!! Error in createSeriesController:', error);
     next(error); // ارسال خطا به errorHandler
   }
 };
@@ -119,7 +121,7 @@ export const createSeriesController = async (req, res, next) => {
  * کنترلر برای حذف یک سریال
  */
 export const deleteSeriesController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered deleteSeriesController for ID: ${req.params.id} ---`
   );
   try {
@@ -132,10 +134,10 @@ export const deleteSeriesController = async (req, res, next) => {
 
     await deleteSeriesService(seriesId, user);
 
-    console.log(
+    logger.debug(
       `Successfully processed delete request for series ${seriesId}. Sending 204.`
     );
-    res.status(204).json({ status: 'success', data: null }); // پاسخ 204 No Content
+    res.status(200).json({ status: 'success', data: null });
   } catch (error) {
     next(error);
   }
@@ -145,7 +147,7 @@ export const deleteSeriesController = async (req, res, next) => {
  * کنترلر برای آپدیت یک سریال
  */
 export const updateSeriesController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered updateSeriesController for ID: ${req.params.id} ---`
   );
   try {
@@ -173,7 +175,7 @@ export const updateSeriesController = async (req, res, next) => {
 };
 
 export const uploadSeriesPosterController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered uploadSeriesPosterController for ID: ${req.params.id} ---`
   );
   try {
@@ -210,7 +212,7 @@ export const uploadSeriesPosterController = async (req, res, next) => {
  * کنترلر برای آپلود/جایگزینی عکس بک‌دراپ سریال
  */
 export const uploadSeriesBackdropController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered uploadSeriesBackdropController for ID: ${req.params.id} ---`
   );
   try {

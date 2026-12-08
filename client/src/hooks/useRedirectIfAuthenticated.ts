@@ -1,5 +1,5 @@
 import {
-  selectAuthIsLoading,
+  selectAuthIsInitializing,
   selectIsLoggedIn,
 } from "@/store/slices/authSlice";
 import { useRouter } from "next/navigation";
@@ -13,7 +13,7 @@ import { useSelector } from "react-redux";
  */
 export function useRedirectIfAuthenticated(redirectTo: string = "/") {
   const router = useRouter();
-  const isLoading = useSelector(selectAuthIsLoading);
+  const isLoading = useSelector(selectAuthIsInitializing);
   const isLoggedIn = useSelector(selectIsLoggedIn);
   useEffect(() => {
     if (isLoading) {

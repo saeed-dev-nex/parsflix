@@ -35,7 +35,7 @@ const StyledLink = styled("a")(({ theme }) => ({
   display: "block",
   marginBottom: theme.spacing(1.5),
   // استفاده از رنگ متن ثانویه تم
-  color: theme.palette.text.secondary,
+  color: theme.palette.grey[300],
   textDecoration: "none",
   fontSize: "0.9rem", // می‌تواند از theme.typography بیاید
   transition: "all 0.2s ease",
@@ -67,7 +67,7 @@ const StyledLink = styled("a")(({ theme }) => ({
 // دکمه‌های شبکه‌های اجتماعی - هماهنگ با تم
 const SocialButton = styled(IconButton)(({ theme }) => ({
   // استفاده از رنگ متن ثانویه تم
-  color: theme.palette.text.secondary,
+  color: theme.palette.grey[300],
   // استفاده از رنگ پس‌زمینه کاغذ تم با شفافیت
   backgroundColor: alpha(theme.palette.background.paper, 0.5), // یا alpha(theme.palette.common.white, 0.05)
   margin: theme.spacing(0, 0.5), // مارجین با واحد تم
@@ -192,7 +192,7 @@ const Footer: React.FC = () => {
               variant='body2'
               sx={{
                 // استفاده از رنگ متن ثانویه تم
-                color: "text.secondary",
+                color: "grey.300",
                 maxWidth: "400px",
                 mb: 2,
               }}
@@ -239,7 +239,7 @@ const Footer: React.FC = () => {
             >
               عضویت در خبرنامه
             </Typography>
-            <Typography variant='body2' sx={{ color: "text.secondary", mb: 2 }}>
+            <Typography variant='body2' sx={{ color: "grey.300", mb: 2 }}>
               از آخرین فیلم‌ها و تخفیف‌های ویژه مطلع شوید
             </Typography>
             {/* استفاده از TextField برای خبرنامه */}
@@ -330,7 +330,7 @@ const Footer: React.FC = () => {
         >
           <Typography
             variant='body2'
-            color='text.disabled'
+            color='grey.400'
             sx={{ mb: { xs: 2, sm: 0 } }}
           >
             {" "}
@@ -346,7 +346,7 @@ const Footer: React.FC = () => {
               size='small'
               sx={{
                 // استفاده از رنگ و بوردر تم
-                color: "text.secondary",
+                color: "grey.300",
                 borderColor: "divider",
                 "&:hover": {
                   borderColor: alpha(theme.palette.divider, 0.7),

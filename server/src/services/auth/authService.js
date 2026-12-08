@@ -1,14 +1,39 @@
 import { PrismaClient, Role } from '@prisma/client';
 import otpGenerator from 'otp-generator';
-import { sendActivationEmail } from '../admin/emailService.js';
+import { sendActivationEmail, sendPasswordResetEmail } from '../admin/emailService.js';
 import crypto from 'crypto';
 import { tokenSender } from '../../utils/tokenSender.js';
+import { verifyToken } from '../../utils/jwtHelper.js';
 import { hashPassword, comparePassword } from '../../utils/passwordHelper.js';
 import admin, { firebaseAdminReady } from '../../config/firebaseAdmin.js';
 import prisma from '../../config/db.js';
 import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 const MAX_ACTIVATION_ATTEMPTS = 5;
+
+// Activation codes are hashed with HMAC-SHA256 keyed by a server secret
+// (previously bcrypt via hashPassword: ~100ms of CPU per issue/verify for
+// a code that lives 15 minutes — a needless CPU bottleneck under load).
+function hashActivationCode(code) {
+  const secret =
+    process.env.OTP_SECRET || process.env.JWT_SECRET || 'otp-dev-secret';
+  return crypto.createHmac('sha256', secret).update(code).digest('hex');
+}
+
+function activationCodeMatches(code, storedHash) {
+  if (!storedHash) return false;
+  const candidate = Buffer.from(hashActivationCode(code), 'utf8');
+  const stored = Buffer.from(storedHash, 'utf8');
+  return (
+    candidate.length === stored.length &&
+    crypto.timingSafeEqual(candidate, stored)
+  );
+}
+// Compared against when the account does not exist (or has no password),
+// so a login attempt always pays one bcrypt comparison and response time
+// does not reveal whether the email is registered.
+const DUMMY_PASSWORD_HASH_PROMISE = hashPassword('timing-equalizer-dummy');
 // helper function for generate token
 
 // ----------------------------------------------------------
@@ -47,7 +72,7 @@ async function _SendNewActivationCode(user) {
   try {
     await sendActivationEmail(user.email, activationCode);
   } catch (error) {
-    console.error('Error sending activation email:', error);
+    logger.error('Error sending activation email:', error);
     throw new AppError(
       'خطا در ارسال کد فعال‌سازی. لطفاً بعداً دوباره تلاش کنید.',
       503
@@ -56,19 +81,22 @@ async function _SendNewActivationCode(user) {
   // 4. Persist only a HASH of the code (S3): the plaintext OTP used to sit
   //    in the activationToken column, so any DB leak handed out ready-made
   //    activation codes for every unactivated account.
-  const hashedActivationCode = await hashPassword(activationCode);
+  const hashedActivationCode = hashActivationCode(activationCode);
   await prisma.user.update({
     where: { id: user.id },
     data: {
       activationToken: hashedActivationCode,
       activationTokenExpires: activationCodeExpires,
-      // A freshly issued code starts with a clean failed-attempts slate,
-      // matching the reset on successful activation below.
-      activationFailedAttempts: 0,
+      // NOTE: failed attempts are deliberately NOT reset here. Resetting
+      // on every resend let an attacker request a fresh code and regain
+      // a full set of guesses, making the 6-digit code brute-forceable
+      // across resends. The counter only resets on successful activation
+      // (new accounts start at 0 by schema default anyway).
+      activationLastSentAt: new Date(),
     },
   });
   // Never log the code itself (S3) — recipient only.
-  console.log(`Activation code sent to email: ${user.email}`);
+  logger.debug(`Activation code sent to email: ${user.email}`);
   return true;
 }
 /*----------------------------------------------------------------*/
@@ -116,6 +144,10 @@ export async function signupUser({ email, password, name }) {
     },
   });
 
+  await prisma.passwordHistory.create({
+    data: { userId: newUser.id, hashedPassword },
+  });
+
   // S9: await the send — the previous fire-and-forget call made email
   // delivery failures completely invisible.
   await _SendNewActivationCode(newUser);
@@ -152,16 +184,24 @@ export async function loginUser({ email, password }) {
       createdAt: true,
       dateOfBirth: true,
       gender: true,
+      tokenVersion: true,
     },
   });
   if (!user) {
     // S4: identical message (and status) to the wrong-password case below,
     // so the login response cannot be used to enumerate registered emails.
+    // A dummy bcrypt comparison keeps timing indistinguishable too.
+    await comparePassword(password, await DUMMY_PASSWORD_HASH_PROMISE);
     throw new AppError('ایمیل یا رمز عبور اشتباه است.', 401);
   }
 
   // 2. Compare received password with stored hashed password
-  const isPasswordValid = await comparePassword(password, user.password);
+  // (Google-only accounts have a null password — compare against the
+  // dummy hash so they fail with the same generic error and timing.)
+  const isPasswordValid = await comparePassword(
+    password,
+    user.password ?? (await DUMMY_PASSWORD_HASH_PROMISE)
+  );
   if (!isPasswordValid) {
     throw new AppError('ایمیل یا رمز عبور اشتباه است.', 401);
   }
@@ -270,10 +310,8 @@ export async function activateUserAccount({ email, code }) {
   if (user.isActivated) {
     throw new AppError('حساب کاربری شما از قبل فعال می باشد', 400);
   }
-  // The stored value is a bcrypt hash of the code (S3), so compare hashes.
-  const isCodeValid = user.activationToken
-    ? await comparePassword(code, user.activationToken)
-    : false;
+  // The stored value is an HMAC of the code; compare in constant time.
+  const isCodeValid = activationCodeMatches(code, user.activationToken);
 
   // 4. A mismatched code is handled by the failed-attempts block below
   //    (step 6): it counts the attempt and deletes the account once
@@ -281,6 +319,15 @@ export async function activateUserAccount({ email, code }) {
   //    here is exactly what made the counting block unreachable (S2).
   // 5. check activation code is Expired
   const now = new Date();
+  if (!user.activationToken) {
+    // No code is outstanding for this account (never issued, or already
+    // consumed) — the old flow fell into the "expired" branch below and
+    // told the user their code had expired when there was no code at all.
+    throw new AppError(
+      'کد فعالی برای این حساب صادر نشده است. لطفاً از گزینه ارسال مجدد کد استفاده کنید.',
+      400
+    );
+  }
   const isExpired =
     !user.activationTokenExpires || user.activationTokenExpires < now;
   if (isExpired) {
@@ -289,17 +336,25 @@ export async function activateUserAccount({ email, code }) {
       400
     );
   }
-  // 6. Count the failed attempt; delete the account past the limit
+  // 6. Count the failed attempt; delete the account past the limit.
+  // The increment is atomic ({ increment: 1 }): the previous
+  // read-modify-write from the earlier select let parallel requests all
+  // read the same count and multiply the effective guess budget.
   if (!isCodeValid) {
-    const newAttemptCount = user.activationFailedAttempts + 1;
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: { activationFailedAttempts: { increment: 1 } },
+      select: { activationFailedAttempts: true },
+    });
+    const newAttemptCount = updated.activationFailedAttempts;
     if (newAttemptCount > MAX_ACTIVATION_ATTEMPTS) {
       try {
         await prisma.user.delete({ where: { id: user.id } });
-        console.log(
+        logger.debug(
           `User ${email} deleted due to too many failed activation attempts.`
         );
       } catch (deleteDbError) {
-        console.error(
+        logger.error(
           `Failed to delete user ${email} after failed attempts:`,
           deleteDbError
         );
@@ -312,23 +367,8 @@ export async function activateUserAccount({ email, code }) {
         'حساب کاربری به دلیل تلاش‌های ناموفق متعدد حذف شد. لطفاً دوباره ثبت نام کنید.',
         410
       );
-    } else {
-      // افزایش شمارنده تلاش ناموفق
-      try {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { activationFailedAttempts: newAttemptCount },
-        });
-      } catch (updateError) {
-        console.error(
-          `Failed to update failed attempts for user ${email}:`,
-          updateError
-        );
-        // حتی اگر آپدیت شمارنده خطا داد، خطای کد نامعتبر را برگردان
-      }
-      // پرتاب خطای کد نامعتبر
-      throw new AppError('کد فعال‌سازی نامعتبر است.', 400);
     }
+    throw new AppError('کد فعال‌سازی نامعتبر است.', 400);
     // --- پایان منطق شمارش و حذف ---
   }
 
@@ -343,13 +383,13 @@ export async function activateUserAccount({ email, code }) {
         activationFailedAttempts: 0,
       },
     });
-    console.log(`User account activated successfully for email: ${email}`);
+    logger.debug(`User account activated successfully for email: ${email}`);
     return true;
   } catch (dbError) {
-    console.error(
+    logger.error(
       '*** ORIGINAL prisma UPDATE ERROR in activateUserAccount: ***'
     );
-    console.error(dbError);
+    logger.error(dbError);
     throw new AppError('خطای پایگاه داده در فعالسازی حساب کاربری', 500);
   }
 }
@@ -389,13 +429,13 @@ export async function verifyGoogleTokenAndSignIn(idToken) {
 
     if (user) {
       // User found by googleId - Log them in (after checks)
-      console.log(`User found by googleId: ${user.id}`);
+      logger.debug(`User found by googleId: ${user.id}`);
       if (!user.isActivated) {
         // Theoretically shouldn't happen if created via Google, but good check
         throw new AppError('حساب کاربری شما غیرفعال است.', 403);
       }
       if (user.isBlocked) {
-        console.log(
+        logger.debug(
           `Login attempt by blocked user ${user.id} (Google Sign-In)`
         );
         // throw new ForbiddenError(`حساب کاربری شما مسدود شده است. ${user.blockReason || ''}`);
@@ -416,7 +456,7 @@ export async function verifyGoogleTokenAndSignIn(idToken) {
 
     if (user) {
       // User found by email - Link googleId (if not already linked to another googleId)
-      console.log(`User found by email, linking googleId: ${user.id}`);
+      logger.debug(`User found by email, linking googleId: ${user.id}`);
       if (user.googleId && user.googleId !== googleId) {
         // Conflict: Email associated with a different Google account
         throw new AppError(
@@ -424,7 +464,20 @@ export async function verifyGoogleTokenAndSignIn(idToken) {
           409
         );
       }
-      // Link account and activate if necessary
+      if (!user.isActivated) {
+        // Do NOT auto-activate: linking Google here used to set
+        // isActivated: true, which let anyone controlling a Google
+        // account with the same email bypass the OTP activation of a
+        // password account they may not own. The account must complete
+        // its own activation first; then Google linking works.
+        const pendingError = new AppError(
+          'حساب کاربری شما فعال نشده است. لطفاً ابتدا با کد فعال‌سازی ارسال‌شده به ایمیل، حساب را فعال کنید.',
+          403
+        );
+        pendingError.code = 'ACTIVATION_PENDING';
+        throw pendingError;
+      }
+      // Link account
       const updatedUser = await prisma.user.update({
         where: { id: user.id },
         data: {
@@ -432,7 +485,6 @@ export async function verifyGoogleTokenAndSignIn(idToken) {
           // Optionally update name/picture from Google?
           // name: user.name || name, // Update name only if missing
           // profilePictureUrl: user.profilePictureUrl || picture,
-          isActivated: true, // Ensure account is active
         },
       });
 
@@ -449,7 +501,7 @@ export async function verifyGoogleTokenAndSignIn(idToken) {
     }
 
     // 4. If no user found by googleId or email - Create a new user
-    console.log(
+    logger.debug(
       `No user found, creating new user for email: ${lowerCaseEmail}`
     );
     const newUser = await prisma.user.create({
@@ -460,7 +512,9 @@ export async function verifyGoogleTokenAndSignIn(idToken) {
         profilePictureUrl: picture, // Use picture from Google
         isActivated: true, // Already verified by Google
         role: 'USER', // Default role
-        password: crypto.randomBytes(32).toString('hex'),
+        // No password is stored for Google sign-in users: the column is
+        // nullable. (A random plaintext value used to be stored here,
+        // which any DB leak would have exposed as a valid credential.)
         // No password needed for Google sign-in users initially
       },
     });
@@ -468,7 +522,7 @@ export async function verifyGoogleTokenAndSignIn(idToken) {
     const token = await tokenSender(newUser);
     return { user: newUser, token };
   } catch (error) {
-    console.error('Error in verifyGoogleTokenAndSignIn:', error);
+    logger.error('Error in verifyGoogleTokenAndSignIn:', error);
     if (error instanceof AppError) throw error;
     if (
       error.code === 'auth/id-token-expired' ||
@@ -503,9 +557,147 @@ export async function resendActivationCodeService(email) {
   // account-existence oracle. A code is only actually sent for an existing
   // unactivated account. (S9: the send is awaited, not fire-and-forget.)
   if (user && !user.isActivated) {
-    await _SendNewActivationCode(user);
+    // Per-account resend discipline (the per-IP limiter alone is not
+    // enough): a 60-second cooldown between codes, and no new code once
+    // the failed-attempt budget is exhausted — otherwise resend becomes
+    // an unlimited supply of fresh codes to brute-force. Both cases are
+    // skipped silently to preserve the anti-enumeration response.
+    const inCooldown =
+      user.activationLastSentAt &&
+      Date.now() - new Date(user.activationLastSentAt).getTime() < 60 * 1000;
+    const attemptsExhausted =
+      user.activationFailedAttempts >= MAX_ACTIVATION_ATTEMPTS;
+    if (!inCooldown && !attemptsExhausted) {
+      await _SendNewActivationCode(user);
+    }
   }
   return 'در صورت وجود حساب کاربری فعال‌نشده با این ایمیل، کد فعال‌سازی جدید ارسال شد. لطفاً ایمیل خود را بررسی کنید';
+}
+
+/*----------------------------------------------------------------*/
+/*              Password recovery (forgot / reset)                */
+/*----------------------------------------------------------------*/
+
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+function hashResetToken(rawToken) {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
+/**
+ * Starts password recovery. The response is ALWAYS the same generic
+ * message (no account-existence oracle). Only password-based accounts
+ * receive a link; the stored value is a SHA-256 hash of the token, so a
+ * DB leak does not hand out usable reset links.
+ */
+export async function requestPasswordReset(email) {
+  const lowerCaseEmail = email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({
+    where: { email: lowerCaseEmail },
+  });
+  if (user && user.password) {
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetToken: hashResetToken(rawToken),
+        passwordResetExpires: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+      },
+    });
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    try {
+      await sendPasswordResetEmail(
+        user.email,
+        `${frontendUrl}/reset-password/${rawToken}`
+      );
+    } catch (error) {
+      // Keep the stored token consistent with what was delivered.
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordResetToken: null, passwordResetExpires: null },
+      });
+      throw new AppError(
+        'خطا در ارسال ایمیل بازیابی رمز عبور. لطفاً بعداً دوباره تلاش کنید.',
+        503
+      );
+    }
+  }
+  return 'در صورت وجود حساب کاربری با این ایمیل، لینک بازیابی رمز عبور ارسال شد. لطفاً ایمیل خود را بررسی کنید';
+}
+
+/**
+ * Completes password recovery: validates the (hashed) token + expiry,
+ * sets the new password, clears the token, and bumps tokenVersion so
+ * every outstanding session is revoked.
+ */
+export async function resetPassword(rawToken, newPassword) {
+  const user = await prisma.user.findUnique({
+    where: { passwordResetToken: hashResetToken(rawToken) },
+  });
+  if (
+    !user ||
+    !user.passwordResetExpires ||
+    user.passwordResetExpires < new Date()
+  ) {
+    throw new AppError(
+      'لینک بازیابی نامعتبر یا منقضی شده است. لطفاً دوباره درخواست دهید.',
+      400
+    );
+  }
+  // Reject reuse of the current password or any of the last 3
+  // (PasswordHistory finally serves its designed purpose).
+  const recentHistory = await prisma.passwordHistory.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: 'desc' },
+    take: 3,
+    select: { hashedPassword: true },
+  });
+  const candidates = [
+    user.password,
+    ...recentHistory.map((h) => h.hashedPassword),
+  ].filter(Boolean);
+  for (const oldHash of candidates) {
+    if (await comparePassword(newPassword, oldHash)) {
+      throw new AppError(
+        'رمز عبور جدید نمی‌تواند با رمز فعلی یا رمزهای اخیر شما یکسان باشد.',
+        400
+      );
+    }
+  }
+  const hashedPassword = await hashPassword(newPassword);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      password: hashedPassword,
+      passwordResetToken: null,
+      passwordResetExpires: null,
+      tokenVersion: { increment: 1 },
+    },
+  });
+  await prisma.passwordHistory.create({
+    data: { userId: user.id, hashedPassword },
+  });
+  return true;
+}
+
+/**
+ * Logout = session revocation: bump tokenVersion so the (possibly
+ * copied) cookie token stops working immediately, not at expiry.
+ * Invalid/expired tokens are ignored — logout always succeeds.
+ */
+export async function logoutUser(rawToken) {
+  if (!rawToken) return;
+  try {
+    const decoded = verifyToken(rawToken);
+    if (decoded?.userId) {
+      await prisma.user.update({
+        where: { id: decoded.userId },
+        data: { tokenVersion: { increment: 1 } },
+      });
+    }
+  } catch {
+    // Token already invalid — nothing to revoke.
+  }
 }
 /*----------------------------------------------------------------*/
 
@@ -552,7 +744,7 @@ export const checkEmailExistsService = async (email) => {
       };
     }
   } catch (error) {
-    console.error('[AuthService] Error checking email existence:', error);
+    logger.error('[AuthService] Error checking email existence:', error);
     throw new AppError('خطا در بررسی ایمیل در دیتابیس.', 500);
   }
 };
