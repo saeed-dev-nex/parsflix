@@ -56,7 +56,7 @@ export default function AdminDashboardLayout({
         display: 'flex',
         height: '100vh',
         bgcolor: '#101010',
-        overFlow: 'hidden',
+        overflow: 'hidden',
       }}
     >
       <CssBaseline />
@@ -77,7 +77,7 @@ export default function AdminDashboardLayout({
         <Toolbar sx={{ minHeight: 64 }}>
           <IconButton
             color='inherit'
-            aria-label='open drawer'
+            aria-label='باز کردن منو'
             edge='start'
             sx={{ mr: 2, display: { lg: 'none' } }}
             onClick={handleDrawerToggle}

@@ -2,6 +2,7 @@ import prisma from '../../config/db.js';
 import { SeriesStatus, CreditType } from '@prisma/client';
 import AppError from '../../utils/AppError.js';
 import { parsePagination } from '../../utils/pagination.js';
+import logger from '../../utils/logger.js';
 
 /**
  * Service for get list of series
@@ -18,12 +19,12 @@ import { parsePagination } from '../../utils/pagination.js';
 export const getPublicSeriesService = async ({
   page = 1,
   limit = 10,
-  sortBy = 'pupularity',
+  sortBy = 'popularity',
   sortOrder = 'desc',
-  // genreId = null,
-  // search = null
+  genreId = null,
+  search = null,
 }) => {
-  console.log(
+  logger.debug(
     `[Public Service] Fetching series list with options:, ${
       (page, limit, sortBy, sortOrder)
     }`
@@ -59,7 +60,17 @@ export const getPublicSeriesService = async ({
       },
       posterPath: { not: null },
     };
-    // TODO: Add genreFilter or search logic to whereCondition if needed
+    if (search && typeof search === 'string' && search.trim() !== '') {
+      const searchTerm = search.trim();
+      whereCondition.OR = [
+        { title: { contains: searchTerm } },
+        { originalTitle: { contains: searchTerm } },
+        { description: { contains: searchTerm } },
+      ];
+    }
+    if (genreId && typeof genreId === 'string') {
+      whereCondition.genres = { some: { id: genreId } };
+    }
 
     const series = await prisma.series.findMany({
       where: whereCondition,
@@ -85,7 +96,7 @@ export const getPublicSeriesService = async ({
     const totalSeries = await prisma.series.count({ where: whereCondition });
     const totalPages = Math.ceil(totalSeries / take);
 
-    console.log(
+    logger.debug(
       `[Public Service] Found ${series.length} public series (Total: ${totalSeries})`
     );
     return {
@@ -96,7 +107,7 @@ export const getPublicSeriesService = async ({
       limit: take,
     };
   } catch (error) {
-    console.error('[Public Service] Error fetching public series list:', error);
+    logger.error('[Public Service] Error fetching public series list:', error);
     // B9: operational errors must not be re-wrapped as 500.
     if (error instanceof AppError) throw error;
     throw new AppError('خطا در واکشی لیست سریال‌ها برای نمایش عمومی.', 500);
@@ -109,7 +120,7 @@ export const getPublicSeriesService = async ({
  * @throws {AppError} - اگر سریال یافت نشد یا خطای دیگری رخ دهد
  */
 export const getPublicSeriesDetailsService = async (id) => {
-  console.log(`WorkSpacing details for ID: ${id}`);
+  logger.debug(`WorkSpacing details for ID: ${id}`);
   try {
     const whereClause = isNaN(parseInt(id, 10))
       ? { id: id }
@@ -203,14 +214,14 @@ export const getPublicSeriesDetailsService = async (id) => {
     if (!publiclyVisibleStatuses.includes(series.status)) {
       throw new AppError(
         'این سریال در حال حاضر برای نمایش عمومی در دسترس نیست.',
-        403
+        404
       ); // یا 404
     }
 
-    console.log(`[Public Service] Public series details found for '${id}'`);
+    logger.debug(`[Public Service] Public series details found for '${id}'`);
     return series;
   } catch (error) {
-    console.error(
+    logger.error(
       `[Public Service] Error fetching public series details for '${id}':`,
       error
     );

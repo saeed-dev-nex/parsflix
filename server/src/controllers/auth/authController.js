@@ -5,6 +5,9 @@ import {
   signupUser,
   verifyGoogleTokenAndSignIn,
   checkEmailExistsService,
+  requestPasswordReset,
+  resetPassword,
+  logoutUser,
 } from '../../services/auth/authService.js';
 import AppError from '../../utils/AppError.js';
 
@@ -80,6 +83,9 @@ export async function loginController(req, res, next) {
 
 export async function logoutController(req, res, next) {
   try {
+    // Revoke the session server-side (tokenVersion bump) so the token in
+    // this cookie cannot be replayed after logout.
+    await logoutUser(req.cookies?.authToken);
     // Clear cookie with the same options (except maxAge/expires)
     res.clearCookie('authToken', {
       httpOnly: cookieOptions.httpOnly,
@@ -186,16 +192,9 @@ export async function googleSignInController(req, res, next) {
     // فراخوانی سرویس برای اعتبارسنجی توکن و ورود/ثبت‌نام کاربر
     const { user, token } = await verifyGoogleTokenAndSignIn(idToken);
 
-    // تنظیم کوکی http-only برای JWT — S7: maxAge از همان تنظیمات مشترک
-    // گرفته می‌شود (قبلاً ۳۰ روز به‌صورت hardcode جدا از انقضای واقعی
-    // توکن تنظیم شده بود)
-    const cookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax', // Lax ممکن است برای ریدایرکت‌ها بهتر باشد
-      maxAge: calculateMaxAge(process.env.JWT_EXPIRES_IN),
-      path: '/',
-    };
+    // تنظیم کوکی http-only برای JWT — از همان cookieOptions مشترک ماژول
+    // استفاده می‌شود تا sameSite/secure بین همه مسیرهای صدور کوکی یکی
+    // باشد (قبلاً اینجا 'lax' و بقیه جاها 'strict' بود).
     res.cookie('authToken', token, cookieOptions);
 
     // آماده‌سازی پاسخ - حذف فیلدهای حساس
@@ -219,6 +218,34 @@ export async function googleSignInController(req, res, next) {
     });
   } catch (error) {
     // ارسال خطا به error handler
+    next(error);
+  }
+}
+
+/**
+ * کنترلر درخواست بازیابی رمز عبور — پاسخ همیشه عمومی است تا وجود یا
+ * عدم وجود حساب فاش نشود.
+ */
+export async function forgotPasswordController(req, res, next) {
+  try {
+    const message = await requestPasswordReset(req.body.email);
+    res.status(200).json({ status: 'success', message });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * کنترلر بازنشانی رمز عبور با توکن ایمیل‌شده.
+ */
+export async function resetPasswordController(req, res, next) {
+  try {
+    await resetPassword(req.params.token, req.body.password);
+    res.status(200).json({
+      status: 'success',
+      message: 'رمز عبور با موفقیت تغییر کرد. لطفاً با رمز جدید وارد شوید.',
+    });
+  } catch (error) {
     next(error);
   }
 }

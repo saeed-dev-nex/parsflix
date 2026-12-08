@@ -25,7 +25,11 @@ const StyledCircularProgress = styled(CircularProgress)(({ theme }) => ({
 export default function GlobalLoadingIndicator({ open }: { open: boolean }) {
   return (
     <StyledBackdrop open={open}>
-      <LoadingBox>
+      <LoadingBox
+        role='status'
+        aria-live='polite'
+        aria-label='در حال بارگذاری'
+      >
         {/* می‌توانید از انیمیشن یا لوگوی سفارشی هم استفاده کنید */}
         <StyledCircularProgress
           size={60}

@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import type { ApiError } from '@/lib/apiHelper';
 import React, { useEffect, useState } from 'react';
 import { clearSeriesError, clearSeriesProcessingMessage, createSeries, selectSeriesError, selectSeriesIsProcessing, selectSeriesProcessingMessage } from '@/store/slices/seriesSlice';
@@ -119,14 +120,14 @@ export default function AddSeriesModal({
           status: status as SeriesStatus,
         })
       ).unwrap();
-      console.log('Series created successfully! (from modal)');
+      logger.debug('Series created successfully! (from modal)');
       onSuccess();
       onClose();
       dispatch(clearSeriesError());
       dispatch(clearSeriesProcessingMessage());
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Error creating series:', apiError);
+      logger.error('Error creating series:', apiError);
       alert(
         apiError.message ||
           'خطا در ایجاد سریال. لطفا دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.'

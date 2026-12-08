@@ -1,4 +1,5 @@
 'use client';
+import { logger } from '@/lib/logger';
 
 import React, { useState, useEffect, useRef, ChangeEvent } from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, CircularProgress, Box, Grid, Typography, Alert } from '@mui/material';
@@ -54,7 +55,7 @@ export default function EditSeasonModal({
   const [posterPreview, setPosterPreview] = useState<string | null>(null);
   const posterInputRef = useRef<HTMLInputElement>(null);
   const [isDirty, setIsDirty] = useState(false); // برای فعال کردن دکمه ذخیره
-  console.log('season data is ----->',  seasonData);
+  logger.debug('season data is ----->',  seasonData);
 
   // پر کردن فرم و ریست dirty flag هنگام باز شدن یا تغییر seasonData
   useEffect(() => {
@@ -72,11 +73,17 @@ export default function EditSeasonModal({
       if (!open) {
         dispatch(clearSeasonError());
         dispatch(clearSeasonSuccessMessage());
-        if (posterPreview && posterPreview.startsWith('blob:'))
-          URL.revokeObjectURL(posterPreview);
       }
     };
   }, [open, seasonData, dispatch]);
+
+  // آزادسازی blob URL پیش‌نمایش پوستر هنگام تغییر مقدار یا unmount
+  useEffect(() => {
+    return () => {
+      if (posterPreview && posterPreview.startsWith('blob:'))
+        URL.revokeObjectURL(posterPreview);
+    };
+  }, [posterPreview]);
 
   // نمایش Snackbar
   useEffect(() => {
@@ -198,6 +205,7 @@ export default function EditSeasonModal({
               {isLoadingPosterUpload ? (
                 <CircularProgress />
               ) : posterPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element -- پیش‌نمایش blob لوکال؛ next/image از blob URL پشتیبانی نمی‌کند
                 <img
                   src={posterPreview}
                   alt='پوستر'

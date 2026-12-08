@@ -3,12 +3,13 @@ import {
   updateSeasonPosterService,
 } from '../../services/admin/seasonService.js'; // مسیر سرویس فصل
 import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 /**
  * کنترلر برای آپدیت اطلاعات پایه یک فصل
  */
 export const updateSeasonController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered updateSeasonController for ID: ${req.params.id} ---`
   );
   try {
@@ -39,7 +40,7 @@ export const updateSeasonController = async (req, res, next) => {
  * کنترلر برای آپدیت پوستر فصل
  */
 export const uploadSeasonPosterController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered uploadSeasonPosterController for ID: ${req.params.id} ---`
   );
   try {

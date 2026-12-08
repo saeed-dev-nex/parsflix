@@ -1,13 +1,27 @@
 'use client';
 
 import React from 'react';
-import { Card, CardMedia, Typography, Box, IconButton, Stack, Chip, Tooltip } from '@mui/material';
+import Link from 'next/link';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useDispatch, useSelector } from 'react-redux';
+import { Card, Typography, Box, IconButton, Stack, Chip, Tooltip } from '@mui/material';
 import PlayCircleFilledWhiteIcon from '@mui/icons-material/PlayCircleFilledWhite'; // آیکن پخش بزرگتر
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'; // یا InfoIcon
-import { MediaItem } from '@/data/mockData'; // مسیر mockData را اصلاح کنید
+import { MediaItem } from '@/types';
+import { AppDispatch } from '@/store/store';
+import { selectIsLoggedIn } from '@/store/slices/authSlice';
+import {
+  addFavorite,
+  removeFavorite,
+  selectFavoriteMovieIds,
+  selectFavoriteSeriesIds,
+  FavoriteType,
+} from '@/store/slices/profileSlice';
 
 export interface MediaCardProps {
   item: MediaItem;
@@ -15,12 +29,52 @@ export interface MediaCardProps {
   rank?: number;
 }
 
-export default function MediaCard({
+function MediaCard({
   item,
   displayRank = false,
   rank,
 }: MediaCardProps) {
-  const [isLiked, setIsLiked] = React.useState(false); // وضعیت لایک (نمونه)
+  const dispatch = useDispatch<AppDispatch>();
+  const router = useRouter();
+  const isLoggedIn = useSelector(selectIsLoggedIn);
+  const favoriteMovieIds = useSelector(selectFavoriteMovieIds);
+  const favoriteSeriesIds = useSelector(selectFavoriteSeriesIds);
+
+  const favoriteType: FavoriteType = item.type === 'show' ? 'series' : 'movie';
+  const isLiked =
+    isLoggedIn &&
+    (favoriteType === 'series'
+      ? favoriteSeriesIds.includes(item.id)
+      : favoriteMovieIds.includes(item.id));
+
+  const handleToggleFavorite = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isLoggedIn) {
+      router.push('/login');
+      return;
+    }
+    if (isLiked) {
+      dispatch(removeFavorite({ type: favoriteType, id: item.id }));
+    } else {
+      dispatch(addFavorite({ type: favoriteType, id: item.id }));
+    }
+  };
+
+  const handleAddToList = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isLoggedIn) {
+      router.push('/login');
+      return;
+    }
+    if (!isLiked) {
+      dispatch(addFavorite({ type: favoriteType, id: item.id }));
+    }
+  };
+
+  const detailHref =
+    item.type === 'show' ? `/series/${item.id}` : `/movies/${item.id}`;
 
   return (
     <Box
@@ -69,7 +123,7 @@ export default function MediaCard({
           <Typography
             sx={{
               fontSize: '0.8rem',
-              fontWight: 'bold',
+              fontWeight: 'bold',
             }}
           >
             {item.imdbRating}
@@ -105,26 +159,53 @@ export default function MediaCard({
               // نمایش دکمه پخش مرکزی
               opacity: 1,
             },
-          },
-        }}
-      >
-        <CardMedia
-          component='img'
-          image={item.posterPath}
-          alt={item.title}
-          sx={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            transition: 'transform 0.3s ease-in-out', // افکت زوم عکس هنگام هاور روی کارت
-            '.MuiCard-root:hover &': {
+            '& .media-card-poster': {
               // زوم شدن عکس هنگام هاور روی کارت
               transform: 'scale(1.05)',
             },
+          },
+          // دسترسی با کیبورد: با فوکوس روی لینک/دکمه‌های کارت، پنل و دکمه پخش نمایش داده شوند
+          '&:focus-within': {
+            '& .media-card-info-panel': {
+              transform: 'translateY(0)',
+              opacity: 1,
+            },
+            '& .media-card-play-button-overlay': {
+              opacity: 1,
+            },
+          },
+          // دستگاه‌های لمسی (بدون هاور): پنل اطلاعات همیشه قابل مشاهده باشد
+          '@media (hover: none)': {
+            '& .media-card-info-panel': {
+              transform: 'translateY(0)',
+              opacity: 1,
+            },
+          },
+        }}
+      >
+        {/* پوستر با next/image (بهینه‌سازی و lazy loading) */}
+        <Box
+          className='media-card-poster'
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            transition: 'transform 0.3s ease-in-out',
           }}
+        >
+          <Image
+            src={item.posterPath}
+            alt={item.title}
+            fill
+            sizes='(max-width: 600px) 140px, (max-width: 900px) 170px, (max-width: 1200px) 190px, 210px'
+            style={{ objectFit: 'cover' }}
+          />
+        </Box>
+
+        {/* لینک تمام‌سطح کارت: کلیک روی هر نقطه کارت به صفحه جزئیات می‌رود */}
+        <Link
+          href={detailHref}
+          aria-label={item.title}
+          style={{ position: 'absolute', inset: 0, zIndex: 1 }}
         />
 
         {/* دکمه پخش مرکزی که با هاور ظاهر می‌شود */}
@@ -137,10 +218,13 @@ export default function MediaCard({
             transform: 'translate(-50%, -50%)',
             opacity: 0,
             transition: 'opacity 0.3s ease-in-out',
-            zIndex: 2, // روی تصویر
+            zIndex: 2, // روی تصویر و لینک تمام‌سطح
           }}
         >
           <IconButton
+            component={Link}
+            href={detailHref}
+            aria-label={`پخش ${item.title}`}
             sx={{
               color: 'white',
               bgcolor: 'rgba(0,0,0,0.5)',
@@ -204,14 +288,14 @@ export default function MediaCard({
             )}
             <Typography
               variant='caption'
-              sx={{ color: 'grey.400' }}
+              sx={{ color: 'grey.300' }}
             >
               {item.releaseYear}
             </Typography>
             {item.duration && (
               <Typography
                 variant='caption'
-                sx={{ color: 'grey.400' }}
+                sx={{ color: 'grey.300' }}
               >
                 •{' '}
                 {item.duration.startsWith('S')
@@ -239,15 +323,21 @@ export default function MediaCard({
             alignItems='center'
             spacing={0.5}
           >
-            <Tooltip title='افزودن به لیست'>
+            <Tooltip title={isLiked ? 'در لیست شما' : 'افزودن به لیست'}>
               <IconButton
                 size='small'
+                onClick={handleAddToList}
+                aria-label={`افزودن ${item.title} به لیست`}
                 sx={{
-                  color: 'white',
+                  color: isLiked ? 'primary.main' : 'white',
                   '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
                 }}
               >
-                <AddCircleOutlineIcon sx={{ fontSize: '1.4rem' }} />
+                {isLiked ? (
+                  <CheckCircleIcon sx={{ fontSize: '1.4rem' }} />
+                ) : (
+                  <AddCircleOutlineIcon sx={{ fontSize: '1.4rem' }} />
+                )}
               </IconButton>
             </Tooltip>
             <Tooltip
@@ -255,10 +345,12 @@ export default function MediaCard({
             >
               <IconButton
                 size='small'
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsLiked(!isLiked);
-                }}
+                onClick={handleToggleFavorite}
+                aria-label={
+                  isLiked
+                    ? `حذف ${item.title} از علاقه‌مندی‌ها`
+                    : `افزودن ${item.title} به علاقه‌مندی‌ها`
+                }
                 sx={{
                   color: isLiked ? 'primary.main' : 'white',
                   '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
@@ -273,7 +365,10 @@ export default function MediaCard({
             </Tooltip>
             <Tooltip title='اطلاعات بیشتر'>
               <IconButton
+                component={Link}
+                href={detailHref}
                 size='small'
+                aria-label='اطلاعات بیشتر'
                 sx={{
                   color: 'white',
                   '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
@@ -289,3 +384,7 @@ export default function MediaCard({
     </Box>
   );
 }
+
+// memo: کارت‌ها در گریدها و کاروسل‌های بزرگ رندر می‌شوند؛ تا وقتی props
+// عوض نشده، ری‌رندر ناشی از تغییرات نامرتبط استور جلویشان گرفته می‌شود.
+export default React.memo(MediaCard);

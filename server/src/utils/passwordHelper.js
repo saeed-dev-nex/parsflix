@@ -1,4 +1,5 @@
 import bcrypt from "bcrypt";
+import logger from './logger.js';
 
 const saltRounds = 10; // تعداد دورهای هش کردن (عدد بالاتر = امن تر ولی کندتر)
 
@@ -12,7 +13,7 @@ export async function hashPassword(plainPassword) {
     const hashedPassword = await bcrypt.hash(plainPassword, saltRounds);
     return hashedPassword;
   } catch (error) {
-    console.error("Error hashing password:", error);
+    logger.error("Error hashing password:", error);
     throw new Error("Could not hash password"); // یا مدیریت خطای بهتر
   }
 }
@@ -28,7 +29,7 @@ export async function comparePassword(plainPassword, hashedPassword) {
     const isMatch = await bcrypt.compare(plainPassword, hashedPassword);
     return isMatch;
   } catch (error) {
-    console.error("Error comparing password:", error);
+    logger.error("Error comparing password:", error);
     return false; // در صورت خطا، عدم تطابق را برگردان
   }
 }

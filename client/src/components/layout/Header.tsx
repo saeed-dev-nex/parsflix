@@ -25,6 +25,7 @@ import { selectCurrentUser, selectIsLoggedIn } from '@/store/slices/authSlice';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch } from '@/store/store';
 import { logoutUser } from '../../store/slices/authSlice';
+import { useRouter } from 'next/navigation';
 import { Avatar } from '@mui/material';
 import { User } from '@/types';
 import Image from 'next/image';
@@ -42,6 +43,7 @@ const drawerWidth = 240;
 
 export default function Header() {
   const dispatch = useDispatch<AppDispatch>();
+  const router = useRouter();
   const isLoggedIn = useSelector(selectIsLoggedIn);
   const currentUser: User | null = useSelector(selectCurrentUser);
 
@@ -57,9 +59,11 @@ export default function Header() {
   const handleUserMenuClose = () => {
     setAnchorElUser(null);
   };
-  const handleLogout = () => {
-    dispatch(logoutUser());
-    handleUserMenuClose(); /* TODO: logout logic */
+  const handleLogout = async () => {
+    handleUserMenuClose();
+    setMobileOpen(false);
+    await dispatch(logoutUser());
+    router.replace('/');
   };
   const handleDrawerToggle = () => {
     setMobileOpen((prevState) => !prevState);
@@ -97,31 +101,31 @@ export default function Header() {
       </Box>
       <Divider />
       <List>
+        {/* لینک‌های اصلی کاتالوگ برای همه کاربران (مهمان و واردشده) */}
+        <Link href='/movies'>
+          <ListItem disablePadding>
+            <ListItemButton sx={{ textAlign: 'right' }}>
+              <ListItemText primary='فیلم‌ها' />
+            </ListItemButton>
+          </ListItem>
+        </Link>
+        <Link href='/series'>
+          <ListItem disablePadding>
+            <ListItemButton sx={{ textAlign: 'right' }}>
+              <ListItemText primary='سریال‌ها' />
+            </ListItemButton>
+          </ListItem>
+        </Link>
+        <Link href='/categories'>
+          <ListItem disablePadding>
+            <ListItemButton sx={{ textAlign: 'right' }}>
+              <ListItemText primary='دسته‌بندی‌ها' />
+            </ListItemButton>
+          </ListItem>
+        </Link>
+        <Divider sx={{ my: 1 }} />
         {isLoggedIn ? (
           <>
-            {/* لینک های اصلی در Drawer - بدون legacyBehavior/passHref */}
-            <Link href='/movies'>
-              <ListItem disablePadding>
-                <ListItemButton sx={{ textAlign: 'right' }}>
-                  <ListItemText primary='فیلم‌ها' />
-                </ListItemButton>
-              </ListItem>
-            </Link>
-            <Link href='/series'>
-              <ListItem disablePadding>
-                <ListItemButton sx={{ textAlign: 'right' }}>
-                  <ListItemText primary='سریال‌ها' />
-                </ListItemButton>
-              </ListItem>
-            </Link>
-            <Link href='/categories'>
-              <ListItem disablePadding>
-                <ListItemButton sx={{ textAlign: 'right' }}>
-                  <ListItemText primary='دسته‌بندی‌ها' />
-                </ListItemButton>
-              </ListItem>
-            </Link>
-            <Divider sx={{ my: 1 }} />
             <Link href='/profile'>
               <ListItem disablePadding>
                 <ListItemButton sx={{ textAlign: 'right' }}>
@@ -139,13 +143,22 @@ export default function Header() {
             </ListItem>
           </>
         ) : (
-          <Link href='/auth/login'>
-            <ListItem disablePadding>
-              <ListItemButton sx={{ textAlign: 'right' }}>
-                <ListItemText primary='ورود' />
-              </ListItemButton>
-            </ListItem>
-          </Link>
+          <>
+            <Link href='/login'>
+              <ListItem disablePadding>
+                <ListItemButton sx={{ textAlign: 'right' }}>
+                  <ListItemText primary='ورود' />
+                </ListItemButton>
+              </ListItem>
+            </Link>
+            <Link href='/signup'>
+              <ListItem disablePadding>
+                <ListItemButton sx={{ textAlign: 'right' }}>
+                  <ListItemText primary='ثبت‌نام' />
+                </ListItemButton>
+              </ListItem>
+            </Link>
+          </>
         )}
       </List>
     </Box>
@@ -178,37 +191,35 @@ export default function Header() {
             </Link>
           </Typography>
 
-          {/* لینک‌های ناوبری دسکتاپ - بدون legacyBehavior/passHref */}
-          {isLoggedIn && (
-            <Box
-              sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center' }}
-            >
-              <Link href='/movies'>
-                <Button
-                  sx={NavLinkStyles}
-                  color='inherit'
-                >
-                  فیلم‌ها
-                </Button>
-              </Link>
-              <Link href='/series'>
-                <Button
-                  sx={NavLinkStyles}
-                  color='inherit'
-                >
-                  سریال‌ها
-                </Button>
-              </Link>
-              <Link href='/categories'>
-                <Button
-                  sx={NavLinkStyles}
-                  color='inherit'
-                >
-                  دسته‌بندی‌ها
-                </Button>
-              </Link>
-            </Box>
-          )}
+          {/* لینک‌های ناوبری دسکتاپ - برای همه کاربران (مهمان و واردشده) */}
+          <Box
+            sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center' }}
+          >
+            <Link href='/movies'>
+              <Button
+                sx={NavLinkStyles}
+                color='inherit'
+              >
+                فیلم‌ها
+              </Button>
+            </Link>
+            <Link href='/series'>
+              <Button
+                sx={NavLinkStyles}
+                color='inherit'
+              >
+                سریال‌ها
+              </Button>
+            </Link>
+            <Link href='/categories'>
+              <Button
+                sx={NavLinkStyles}
+                color='inherit'
+              >
+                دسته‌بندی‌ها
+              </Button>
+            </Link>
+          </Box>
 
           {/* بخش کاربر */}
           <Box
@@ -230,6 +241,9 @@ export default function Header() {
                     size='large'
                     onClick={handleUserMenu}
                     color='inherit'
+                    aria-label='منوی کاربر'
+                    aria-haspopup='menu'
+                    aria-expanded={Boolean(anchorElUser)}
                   >
                     {currentUser && currentUser?.profilePictureUrl ? (
                       <Avatar src={currentUser.profilePictureUrl} />
@@ -264,30 +278,39 @@ export default function Header() {
                 </div>
               </>
             ) : (
-              // لینک دکمه ورود - بدون legacyBehavior/passHref
-              <Link href='/login'>
-                <Button
-                  variant='contained'
-                  color='primary'
-                >
-                  ورود
-                </Button>
-              </Link>
+              // دکمه‌های ورود و ثبت‌نام برای مهمان
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Link href='/login'>
+                  <Button
+                    variant='contained'
+                    color='primary'
+                  >
+                    ورود
+                  </Button>
+                </Link>
+                <Link href='/signup'>
+                  <Button
+                    variant='outlined'
+                    color='inherit'
+                    sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
+                  >
+                    ثبت‌نام
+                  </Button>
+                </Link>
+              </Box>
             )}
           </Box>
 
-          {/* دکمه منوی موبایل */}
-          {isLoggedIn && (
-            <IconButton
-              color='inherit'
-              aria-label='open drawer'
-              edge='end'
-              onClick={handleDrawerToggle}
-              sx={{ display: { md: 'none' }, marginLeft: 1 }}
-            >
-              <MenuIcon />
-            </IconButton>
-          )}
+          {/* دکمه منوی موبایل - برای همه کاربران */}
+          <IconButton
+            color='inherit'
+            aria-label='باز کردن منو'
+            edge='end'
+            onClick={handleDrawerToggle}
+            sx={{ display: { md: 'none' }, marginLeft: 1 }}
+          >
+            <MenuIcon />
+          </IconButton>
         </Toolbar>
       </AppBar>
 

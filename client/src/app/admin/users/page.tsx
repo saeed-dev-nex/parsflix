@@ -1,5 +1,6 @@
 // client/src/app/(admin)/admin/users/page.tsx
 'use client';
+import { logger } from '@/lib/logger';
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -91,7 +92,7 @@ export default function AdminUsersPage() {
 
   // Placeholder Handlers for Actions
   const handleBlockToggle = (id: string, currentStatus: boolean) => {
-    console.log(
+    logger.debug(
       'Toggle block status for user:',
       id,
       'Current blocked:',
@@ -107,7 +108,7 @@ export default function AdminUsersPage() {
   };
 
   const handleDeleteUser = (id: string) => {
-    console.log('Delete user requested:', id);
+    logger.debug('Delete user requested:', id);
     setConfirmDeleteState({ open: true, userId: id });
   };
 
@@ -115,7 +116,7 @@ export default function AdminUsersPage() {
     if (!confirmDeleteState.userId) return;
     const userIdToDelete = confirmDeleteState.userId;
     setConfirmDeleteState({ open: false, userId: null }); // بستن دیالوگ
-    console.log('Confirming delete for user:', userIdToDelete);
+    logger.debug('Confirming delete for user:', userIdToDelete);
     // TODO: Dispatch deleteUser thunk
     // try { await dispatch(deleteUser(userIdToDelete)).unwrap(); setSnackbar... } catch { setSnackbar... }
     setSnackbar({
@@ -128,7 +129,7 @@ export default function AdminUsersPage() {
     setConfirmDeleteState({ open: false, userId: null });
 
   const handleChangeRole = (id: string, currentRole: Role) => {
-    console.log(
+    logger.debug(
       'Change role requested for user:',
       id,
       'Current role:',

@@ -1,4 +1,5 @@
 'use client';
+import { logger } from '@/lib/logger';
 
 import type { ApiError } from '@/lib/apiHelper';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -130,7 +131,7 @@ export default function AddMovieModal({
     }
     // پاک کردن خطای Redux قبلی
     dispatch(clearMovieError());
-    console.log('AddMovieModal: Submitting with:', {
+    logger.debug('AddMovieModal: Submitting with:', {
       tmdbId: selectedMovie.id,
       status,
     }); // لاگ ۱
@@ -144,18 +145,18 @@ export default function AddMovieModal({
         })
       );
 
-      console.log('AddMovieModal: Dispatch finished. Action:', resultAction); // لاگ ۲
+      logger.debug('AddMovieModal: Dispatch finished. Action:', resultAction); // لاگ ۲
 
       // بررسی دقیق نتیجه Action
       if (createMovie.fulfilled.match(resultAction)) {
-        console.log(
+        logger.debug(
           'AddMovieModal: createMovie fulfilled. Calling onSuccess...'
         ); // لاگ ۳
         onSuccess(); // <-- اجرای توابع بستن و رفرش در Parent
-        console.log('AddMovieModal: onSuccess finished.'); // لاگ ۴
+        logger.debug('AddMovieModal: onSuccess finished.'); // لاگ ۴
         // onClose(); // <-- می‌توانید onClose را هم مستقیما اینجا صدا بزنید یا فقط به onSuccess اکتفا کنید
       } else {
-        console.log(
+        logger.debug(
           'AddMovieModal: createMovie did not fulfill. Payload:',
           resultAction.payload
         ); // لاگ ۵
@@ -164,7 +165,7 @@ export default function AddMovieModal({
       }
     } catch (err) {
       // این catch معمولا خطاهای غیرمنتظره در خود dispatch را می‌گیرد
-      console.error('AddMovieModal: Unexpected error during submit:', err);
+      logger.error('AddMovieModal: Unexpected error during submit:', err);
       // می‌توانید یک خطای عمومی‌تر نمایش دهید
     }
   };

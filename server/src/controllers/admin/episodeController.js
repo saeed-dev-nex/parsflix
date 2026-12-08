@@ -3,12 +3,13 @@ import {
   updateEpisodeStillService,
 } from '../../services/admin/episodeService.js';
 import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 /**
  * کنترلر برای آپدیت اطلاعات پایه یک قسمت
  */
 export const updateEpisodeController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered updateEpisodeController for ID: ${req.params.id} ---`
   );
   try {
@@ -40,7 +41,7 @@ export const updateEpisodeController = async (req, res, next) => {
  * کنترلر برای آپدیت عکس صحنه (Still) قسمت
  */
 export const uploadEpisodeStillController = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered uploadEpisodeStillController for ID: ${req.params.id} ---`
   );
   try {

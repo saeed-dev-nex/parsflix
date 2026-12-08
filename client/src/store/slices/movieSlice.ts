@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import type { ApiError } from '@/lib/apiHelper';
 import {
   Genre,
@@ -75,7 +76,7 @@ export const fetchMovies = createAsyncThunk<
     }
   } catch (error) {
   const apiError = error as ApiError;
-    console.error('Error fetching movies:', apiError);
+    logger.error('Error fetching movies:', apiError);
     return rejectWithValue({
       message: apiError.message || 'خطا در واکشی فیلم‌ها',
       code: apiError.code, // ارسال کد خطا اگر وجود داشت
@@ -88,7 +89,7 @@ export const createMovie = createAsyncThunk<Movie, CreateMoviePayload>(
   'movies/createMovie',
   async (movieData, { rejectWithValue }) => {
     try {
-      console.log('Dispatching createMovie with data:', movieData);
+      logger.debug('Dispatching createMovie with data:', movieData);
       // ارسال درخواست POST به سرور
       const responseData = await apiPost('/movies', movieData); // اندپوینت ایجاد فیلم
 
@@ -98,10 +99,10 @@ export const createMovie = createAsyncThunk<Movie, CreateMoviePayload>(
         responseData.data &&
         responseData.data.movie
       ) {
-        console.log('createMovie Thunk: Success condition met.');
+        logger.debug('createMovie Thunk: Success condition met.');
         return responseData.data.movie as Movie; // برگرداندن فیلم ایجاد شده
       } else {
-        console.error(
+        logger.error(
           'createMovie Thunk: Invalid success response structure:',
           responseData
         );
@@ -111,7 +112,7 @@ export const createMovie = createAsyncThunk<Movie, CreateMoviePayload>(
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error('Create movie failed:', apiError);
+      logger.error('Create movie failed:', apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در ایجاد فیلم',
         code: apiError.code,
@@ -124,15 +125,15 @@ export const deleteMovie = createAsyncThunk<string, string>(
   'movies/deleteMovie',
   async (movieId, { rejectWithValue }) => {
     try {
-      console.log(`Attempting to delete movie with ID: ${movieId}`);
+      logger.debug(`Attempting to delete movie with ID: ${movieId}`);
       // ارسال درخواست DELETE به سرور
       // پاسخ موفقیت آمیز 204 No Content است و بدنه ندارد (apiDelete آن را null برمی‌گرداند)
       await apiDelete(`/movies/${movieId}`);
-      console.log(`Movie with ID: ${movieId} deleted successfully via API.`);
+      logger.debug(`Movie with ID: ${movieId} deleted successfully via API.`);
       return movieId; // ID فیلم حذف شده را برگردان تا در reducer استفاده شود
     } catch (error) {
   const apiError = error as ApiError;
-      console.error(`Failed to delete movie ${movieId}:`, apiError);
+      logger.error(`Failed to delete movie ${movieId}:`, apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در حذف فیلم',
         code: apiError.code,
@@ -145,7 +146,7 @@ export const fetchMovieById = createAsyncThunk<Movie, string>( // ورودی: mo
   'movies/fetchMovieById',
   async (movieId, { rejectWithValue }) => {
     try {
-      console.log(`Fetching details for movie ID: ${movieId}`);
+      logger.debug(`Fetching details for movie ID: ${movieId}`);
       const responseData = await apiGet(`/movies/${movieId}`); // اندپوینت GET /:id
       if (responseData?.status === 'success' && responseData?.data?.movie) {
         return responseData.data.movie as Movie;
@@ -156,7 +157,7 @@ export const fetchMovieById = createAsyncThunk<Movie, string>( // ورودی: mo
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error(`Error fetching movie ${movieId}:`, apiError);
+      logger.error(`Error fetching movie ${movieId}:`, apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در واکشی جزئیات فیلم',
       } as AuthError);
@@ -169,7 +170,7 @@ export const updateMovie = createAsyncThunk<Movie, UpdateMoviePayload>( // ور�
   'movies/updateMovie',
   async ({ movieId, updateData }, { rejectWithValue }) => {
     try {
-      console.log(`Updating movie ${movieId} with data:`, updateData);
+      logger.debug(`Updating movie ${movieId} with data:`, updateData);
       const responseData = await apiPut(`/movies/${movieId}`, updateData); // اندپوینت PUT /:id
 
       if (responseData?.status === 'success' && responseData?.data?.movie) {
@@ -181,7 +182,7 @@ export const updateMovie = createAsyncThunk<Movie, UpdateMoviePayload>( // ور�
       }
     } catch (error) {
   const apiError = error as ApiError;
-      console.error(`Error updating movie ${movieId}:`, apiError);
+      logger.error(`Error updating movie ${movieId}:`, apiError);
       return rejectWithValue({
         message: apiError.message || 'خطا در به‌روزرسانی فیلم',
       } as AuthError);
@@ -222,7 +223,7 @@ export const uploadMoviePoster = createAsyncThunk<Movie, UploadImagePayload>(
     const formData = new FormData();
     formData.append('posterImage', file); // نام فیلد باید با multer ('posterImage') یکی باشد
     try {
-      console.log(`Uploading poster for movie ${movieId}...`);
+      logger.debug(`Uploading poster for movie ${movieId}...`);
       // استفاده از apiPutFormData
       const responseData = await apiPutFormData(
         `/movies/${movieId}/poster`,
@@ -249,7 +250,7 @@ export const uploadMovieBackdrop = createAsyncThunk<Movie, UploadImagePayload>(
     const formData = new FormData();
     formData.append('backdropImage', file); // نام فیلد باید با multer ('backdropImage') یکی باشد
     try {
-      console.log(`Uploading backdrop for movie ${movieId}...`);
+      logger.debug(`Uploading backdrop for movie ${movieId}...`);
       const responseData = await apiPutFormData(
         `/movies/${movieId}/backdrop`,
         formData

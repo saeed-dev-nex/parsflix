@@ -1,15 +1,20 @@
 import nodemailer from 'nodemailer';
 import 'dotenv/config';
 import { activeCodeEmailTemplate } from '../../utils/activeCodeEmailTemplate.js';
+import logger from '../../utils/logger.js';
 
+// Transport is configured from the SMTP_* variables documented in
+// .env.example. (This used to read EMAIL_HOST/EMAIL_USER/... — names that
+// appear nowhere in .env.example — and hardcode service: 'Gmail', so a
+// deployment configured exactly per the docs silently fell back to Gmail
+// defaults / the dev simulator and production mail never worked.)
 const transporter = nodemailer.createTransport({
-  service: 'Gmail',
-  host: process.env.EMAIL_HOST,
-  port: process.env.EMAIL_PORT,
-  secure: process.env.EMAIL_SECURE === 'true',
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT) || 587,
+  secure: process.env.SMTP_SECURE === 'true',
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
   },
 });
 
@@ -20,18 +25,18 @@ const transporter = nodemailer.createTransport({
  */
 
 export const sendEmail = async (to, subject, html) => {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    console.error(
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    logger.error(
       'Email configuration is missing. Please check your environment variables.'
     );
     if (process.env.NODE_ENV !== 'production') {
       // S3: the simulation used to print the full HTML body — which for
       // activation emails contains the plaintext OTP. Log only metadata.
-      console.log('---------- EMAIL SIMULATION ----------');
-      console.log(`To: ${to}`);
-      console.log(`Subject: ${subject}`);
-      console.log('(body withheld — it may contain secrets such as OTP codes)');
-      console.log('---------- END EMAIL SIMULATION ----------');
+      logger.debug('---------- EMAIL SIMULATION ----------');
+      logger.debug(`To: ${to}`);
+      logger.debug(`Subject: ${subject}`);
+      logger.debug('(body withheld — it may contain secrets such as OTP codes)');
+      logger.debug('---------- END EMAIL SIMULATION ----------');
       return;
     } else {
       throw new Error('Email sending is not configured for production.');
@@ -39,7 +44,7 @@ export const sendEmail = async (to, subject, html) => {
   }
 
   const mailOptions = {
-    from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
+    from: process.env.EMAIL_FROM || process.env.SMTP_USER,
     to,
     subject,
     html,
@@ -47,10 +52,10 @@ export const sendEmail = async (to, subject, html) => {
 
   try {
     const info = await transporter.sendMail(mailOptions);
-    console.log('Email sent successfully:', info.messageId);
+    logger.debug('Email sent successfully:', info.messageId);
     return info;
   } catch (error) {
-    console.error('Error sending email:', error);
+    logger.error('Error sending email:', error);
     throw new Error('خطا در ارسال ایمیل فعال‌سازی.');
   }
 };
@@ -64,5 +69,22 @@ export const sendEmail = async (to, subject, html) => {
 export async function sendActivationEmail(userEmail, activationToken) {
   const subject = 'کد فعالسازی حساب کاربری';
   const html = activeCodeEmailTemplate(activationToken);
+  await sendEmail(userEmail, subject, html);
+}
+
+/**
+ * ایمیل بازیابی رمز عبور — لینک یک‌بارمصرف با انقضای یک ساعت.
+ * @param {string} userEmail
+ * @param {string} resetUrl - آدرس کامل صفحه بازنشانی در فرانت‌اند
+ */
+export async function sendPasswordResetEmail(userEmail, resetUrl) {
+  const subject = 'بازیابی رمز عبور پارسفلیکس';
+  const html = `
+    <div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; line-height: 1.9;">
+      <h2>بازیابی رمز عبور</h2>
+      <p>برای بازنشانی رمز عبور خود روی دکمه زیر کلیک کنید. این لینک فقط یک ساعت معتبر است.</p>
+      <p><a href="${resetUrl}" style="display:inline-block;padding:10px 22px;background:#e50914;color:#fff;border-radius:6px;text-decoration:none;">بازنشانی رمز عبور</a></p>
+      <p>اگر شما این درخواست را نداده‌اید، این ایمیل را نادیده بگیرید؛ رمز عبور شما تغییر نخواهد کرد.</p>
+    </div>`;
   await sendEmail(userEmail, subject, html);
 }

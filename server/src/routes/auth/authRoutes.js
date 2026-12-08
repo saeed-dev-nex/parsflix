@@ -10,6 +10,8 @@ import {
   resendActivationController,
   googleSignInController,
   checkEmailController,
+  forgotPasswordController,
+  resetPasswordController,
 } from '../../controllers/auth/authController.js';
 // Middlewares
 import { protect } from '../../middlewares/authMiddleware.js';
@@ -25,6 +27,8 @@ import {
   activationSchema,
   resendActivationSchema,
   checkEmailSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from '../../validations/authValidation.js';
 
 // Routes
@@ -61,6 +65,22 @@ router.post(
   strictAuthRateLimiter,
   validate(resendActivationSchema),
   resendActivationController
+);
+
+// Password recovery: request a reset link / set a new password with the
+// emailed token. Both sit behind the strict limiter (token guessing and
+// mail-bombing defence).
+router.post(
+  '/forgot-password',
+  strictAuthRateLimiter,
+  validate(forgotPasswordSchema),
+  forgotPasswordController
+);
+router.post(
+  '/reset-password/:token',
+  strictAuthRateLimiter,
+  validate(resetPasswordSchema),
+  resetPasswordController
 );
 
 // No need to validate logoutSchema

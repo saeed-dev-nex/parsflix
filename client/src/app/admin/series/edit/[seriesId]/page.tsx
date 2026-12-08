@@ -1,4 +1,5 @@
 'use client';
+import { logger } from '@/lib/logger';
 
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation'; // useParams برای گرفتن ID از URL
@@ -71,7 +72,7 @@ export default function EditSeriesDetailsPage() {
   // --- واکشی اطلاعات سریال ---
   useEffect(() => {
     if (seriesId) {
-      console.log(
+      logger.debug(
         `[EditSeriesPage] Fetching details for series ID: ${seriesId}`
       );
       dispatch(fetchSeriesById(seriesId));
@@ -98,7 +99,7 @@ export default function EditSeriesDetailsPage() {
       if (seriesError) dispatch(clearSeriesError());
       if (seasonError) dispatch(clearSeasonError());
     }
-  }, [open, selectedSeason, dispatch]);
+  }, [open, selectedSeason, dispatch, seriesError, seasonError]);
   useEffect(() => {
     if (seasonSuccessMessage) {
       setSnackbar({
@@ -114,13 +115,13 @@ export default function EditSeriesDetailsPage() {
   // --- Handlers برای ویرایش فصل ---
   const handleEditSeason = (season: Season | null | undefined) => {
     if (!season) return;
-    console.log(`Edit season clicked: S${season.seasonNumber}`);
+    logger.debug(`Edit season clicked: S${season.seasonNumber}`);
     setEditSeasonModalState({ open: true, seasonData: season });
   };
   const handleCloseEditSeasonModal = () =>
     setEditSeasonModalState({ open: false, seasonData: null });
   const handleUpdateSeasonSuccess = () => {
-    console.log('Season updated successfully callback in parent.');
+    logger.debug('Season updated successfully callback in parent.');
     handleCloseEditSeasonModal();
     // نیازی به رفرش کل صفحه نیست چون seriesSlice به آپدیت فصل گوش می‌دهد
     // اما می‌توانید پیام موفقیت در Snackbar اینجا نشان دهید یا به profileSlice بسپارید
@@ -135,7 +136,7 @@ export default function EditSeriesDetailsPage() {
   // --- مدیریت مودال ویرایش قسمت ---
   const handleEditEpisode = (episode: Episode | null | undefined) => {
     if (!episode) return;
-    console.log(
+    logger.debug(
       `[EditSeriesPage] Opening edit modal for episode S${episode.seasonNumber}E${episode.episodeNumber}`
     );
     setEditEpisodeModalState({ open: true, episodeData: episode });
@@ -143,7 +144,7 @@ export default function EditSeriesDetailsPage() {
   const handleCloseEditEpisodeModal = () =>
     setEditEpisodeModalState({ open: false, episodeData: null });
   const handleUpdateEpisodeSuccess = () => {
-    console.log('[EditSeriesPage] Episode update successful callback.');
+    logger.debug('[EditSeriesPage] Episode update successful callback.');
     handleCloseEditEpisodeModal();
     // رفرش کل جزئیات سریال برای نمایش تغییرات قسمت
     if (seriesId) dispatch(fetchSeriesById(seriesId));

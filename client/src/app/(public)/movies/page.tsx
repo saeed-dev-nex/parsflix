@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Container, Typography, Box, Grid, CircularProgress, Alert, Pagination, Paper, Select, MenuItem, FormControl, InputLabel, Button, ButtonGroup, SelectChangeEvent, Avatar } from '@mui/material';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Container, Typography, Box, Grid, CircularProgress, LinearProgress, Alert, Pagination, Paper, Select, MenuItem, FormControl, InputLabel, Button, ButtonGroup, SelectChangeEvent, Avatar } from '@mui/material';
 import ViewListIcon from '@mui/icons-material/ViewList';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
 
@@ -43,7 +44,25 @@ const sortOptions = [
 ];
 
 export default function PublicMoviesPage() {
+  // useSearchParams نیازمند مرز Suspense در Next است
+  return (
+    <Suspense
+      fallback={
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
+          <CircularProgress />
+        </Box>
+      }
+    >
+      <PublicMoviesPageContent />
+    </Suspense>
+  );
+}
+
+function PublicMoviesPageContent() {
   const dispatch = useDispatch<AppDispatch>();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const movies = useSelector(selectPublicMovies);
   const newestMovies = useSelector(selectNewestMoviesSlider);
@@ -54,9 +73,44 @@ export default function PublicMoviesPage() {
   const isLoadingSlider = useSelector(selectIsLoadingNewestSlider);
   const error = useSelector(selectPublicContentError);
 
-  const [activeFilters, setActiveFilters] = useState<Filters>(initialFilters);
-  const [currentPage, setCurrentPage] = useState(pagination.currentPage || 1); // 1-based
+  // وضعیت اولیه از URL خوانده می‌شود تا لینک صفحه فیلترشده قابل اشتراک
+  // باشد و دکمه Back/رفرش وضعیت را حفظ کند.
+  const [activeFilters, setActiveFilters] = useState<Filters>(() => {
+    const sortParam = searchParams.get('sort') || 'popularity.desc';
+    const [sortBy, sortOrder] = sortParam.split('.');
+    return {
+      ...initialFilters,
+      genreId: searchParams.get('genre') || '',
+      sortBy: sortBy || 'popularity',
+      sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
+    };
+  });
+  const [currentPage, setCurrentPage] = useState(() => {
+    const pageParam = parseInt(searchParams.get('page') || '1', 10);
+    return Number.isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
+  }); // 1-based
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  // همگام‌سازی ژانر/مرتب‌سازی/صفحه با URL (بدون اسکرول و بدون رکورد history اضافه)
+  const syncUrl = (next: {
+    genreId?: string;
+    sort?: string;
+    page?: number;
+  }) => {
+    const params = new URLSearchParams(searchParams.toString());
+    const genreId = next.genreId ?? activeFilters.genreId;
+    const sort =
+      next.sort ?? `${activeFilters.sortBy}.${activeFilters.sortOrder}`;
+    const page = next.page ?? currentPage;
+    if (genreId) params.set('genre', genreId);
+    else params.delete('genre');
+    if (sort && sort !== 'popularity.desc') params.set('sort', sort);
+    else params.delete('sort');
+    if (page > 1) params.set('page', String(page));
+    else params.delete('page');
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   // واکشی اولیه
   useEffect(() => {
@@ -91,6 +145,9 @@ export default function PublicMoviesPage() {
     setActiveFilters((prev) => ({ ...prev, [filterName]: value }));
     setCurrentPage(1); // ریست صفحه هنگام تغییر فیلتر
     dispatch(setPublicMoviesCurrentPage(1)); // ریست صفحه در Redux هم
+    if (filterName === 'genreId') {
+      syncUrl({ genreId: String(value), page: 1 });
+    }
   };
 
   const handleSortChange = (event: SelectChangeEvent<string>) => {
@@ -102,6 +159,7 @@ export default function PublicMoviesPage() {
     }));
     setCurrentPage(1);
     dispatch(setPublicMoviesCurrentPage(1));
+    syncUrl({ sort: event.target.value, page: 1 });
   };
 
   const handlePageChange = (
@@ -110,6 +168,7 @@ export default function PublicMoviesPage() {
   ) => {
     setCurrentPage(value);
     dispatch(setPublicMoviesCurrentPage(value));
+    syncUrl({ page: value });
     window.scrollTo(0, 0); // اسکرول به بالای صفحه
   };
 
@@ -117,6 +176,7 @@ export default function PublicMoviesPage() {
     setActiveFilters(initialFilters);
     setCurrentPage(1);
     dispatch(setPublicMoviesCurrentPage(1));
+    syncUrl({ genreId: '', sort: 'popularity.desc', page: 1 });
   };
 
   return (
@@ -308,7 +368,18 @@ export default function PublicMoviesPage() {
           <CircularProgress />
         </Box>
       )}
+      {/* هنگام refetch با لیست غیرخالی: نوار پیشرفت + کم‌رنگ‌شدن لیست تا
+          کاربر داده کهنه را بدون نشانه نبیند */}
+      {isLoadingMovies && movies.length > 0 && (
+        <LinearProgress sx={{ mb: 2 }} aria-label='در حال بارگذاری فیلم‌ها' />
+      )}
 
+      <Box
+        sx={{
+          opacity: isLoadingMovies && movies.length > 0 ? 0.45 : 1,
+          transition: 'opacity 0.2s ease',
+        }}
+      >
       {/* لیست فیلم‌ها */}
       {viewMode === 'grid' ? (
         <Grid
@@ -355,7 +426,6 @@ export default function PublicMoviesPage() {
                 bgcolor: 'rgba(30,30,30,0.7)',
               }}
             >
-              j
               <Avatar
                 src={movie.posterPath || undefined}
                 variant='rounded'
@@ -401,6 +471,7 @@ export default function PublicMoviesPage() {
           ))}
         </Box>
       )}
+      </Box>
 
       {/* صفحه‌بندی */}
       {!isLoadingMovies && pagination.totalPages > 1 && (

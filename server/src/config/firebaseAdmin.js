@@ -1,5 +1,6 @@
 import admin from 'firebase-admin';
 import 'dotenv/config';
+import logger from '../utils/logger.js';
 
 // S11: initialization must never take the whole API down. Previously a
 // failed init called process.exit(1); now we record readiness and let the
@@ -10,7 +11,7 @@ import 'dotenv/config';
 export let firebaseAdminReady = false;
 
 if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-  console.warn(
+  logger.warn(
     'WARNING: GOOGLE_APPLICATION_CREDENTIALS is not set — Google sign-in will be unavailable.'
   );
 }
@@ -20,9 +21,9 @@ try {
     credential: admin.credential.applicationDefault(),
   });
   firebaseAdminReady = true;
-  console.log('Firebase Admin SDK Initialized Successfully.');
+  logger.debug('Firebase Admin SDK Initialized Successfully.');
 } catch (error) {
-  console.error(
+  logger.error(
     'Firebase Admin SDK Initialization Failed — Google sign-in disabled, server continues without it:',
     error.message
   );

@@ -145,10 +145,6 @@ export default function EditSeriesModal({
   useEffect(() => {
     if (open && seriesId) {
       dispatch(fetchSeriesById(seriesId));
-      // dispatch(fetchGenres()); // واکشی ژانرها برای آینده
-      if (!allGenres || allGenres.length === 0) {
-        dispatch(fetchGenres());
-      }
     }
     return () => {
       if (!open) {
@@ -157,6 +153,14 @@ export default function EditSeriesModal({
       }
     };
   }, [open, seriesId, dispatch]);
+
+  // واکشی ژانرها فقط وقتی خالی‌اند؛ افکت جدا تا افزودن allGenres به
+  // وابستگی‌ها باعث refetch جزئیات نشود و حلقه هم نسازد (گارد خالی‌بودن).
+  useEffect(() => {
+    if (open && (!allGenres || allGenres.length === 0)) {
+      dispatch(fetchGenres());
+    }
+  }, [open, allGenres, dispatch]);
 
   // پر کردن فرم
   useEffect(() => {
@@ -185,13 +189,24 @@ export default function EditSeriesModal({
       setPosterPreview(seriesDetails.posterPath || null);
       setBackdropPreview(seriesDetails.backdropPath || null);
     }
+  }, [seriesDetails, seriesId]);
+
+  // آزادسازی blob URLهای پیش‌نمایش: افکت اختصاصی روی خود مقادیر، تا با
+  // هر تغییر مقدار قبلی revoke شود و در unmount هم نشت حافظه نداشته
+  // باشیم (قبلاً داخل cleanup افکت پرکردن فرم بود و exhaustive-deps
+  // هشدار می‌داد).
+  useEffect(() => {
     return () => {
       if (posterPreview && posterPreview.startsWith('blob:'))
         URL.revokeObjectURL(posterPreview);
+    };
+  }, [posterPreview]);
+  useEffect(() => {
+    return () => {
       if (backdropPreview && backdropPreview.startsWith('blob:'))
         URL.revokeObjectURL(backdropPreview);
     };
-  }, [seriesDetails, seriesId]);
+  }, [backdropPreview]);
 
   // --- مدیریت آپلود عکس ---
   const handleImageChange = async (
@@ -623,7 +638,8 @@ export default function EditSeriesModal({
                       {isLoadingImageUpload ? (
                         <CircularProgress /*...*/ />
                       ) : posterPreview ? (
-                        <img src={posterPreview} /*...*/ />
+                        // eslint-disable-next-line @next/next/no-img-element -- پیش‌نمایش blob لوکال؛ next/image از blob URL پشتیبانی نمی‌کند
+                        <img src={posterPreview} alt='پیش‌نمایش پوستر سریال' />
                       ) : (
                         <Box /* Placeholder */>
                           <PhotoCamera />
@@ -672,8 +688,10 @@ export default function EditSeriesModal({
                       {isLoadingImageUpload ? (
                         <CircularProgress /*...*/ />
                       ) : backdropPreview ? (
+// eslint-disable-next-line @next/next/no-img-element -- پیش‌نمایش blob لوکال؛ next/image از blob URL پشتیبانی نمی‌کند
                         <img
                           src={backdropPreview}
+                          alt='پیش‌نمایش بک‌دراپ سریال'
                           style={{ width: '100%', height: '180px' }}
                         />
                       ) : (

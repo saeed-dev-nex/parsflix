@@ -1,11 +1,15 @@
 import prisma from '../../config/db.js';
 import { Role, CreditType, SeriesStatus } from '@prisma/client'; // تمام Enum های لازم
 import { getTmdbSeriesDetails, getTmdbSeasonDetails } from './tmdbService.js'; // سرویس‌های TMDB
-import { uploadImageFromUrl } from '../common/cloudinaryService.js'; // سرویس آپلود عکس
+import {
+  uploadImageFromUrl,
+  deleteImageFromCloudinary,
+} from '../common/cloudinaryService.js'; // سرویس آپلود عکس
 import AppError from '../../utils/AppError.js'; // کلاس خطای سفارشی // تایپ کلودیناری (اختیاری، می‌توان any گذاشت)
 import { parsePagination } from '../../utils/pagination.js';
 import streamifier from 'streamifier'; // برای آپلود بافر عکس پروفایل عوامل (اگر لازم شد)
 import cloudinary from '../../config/cloudinary.js';
+import logger from '../../utils/logger.js';
 
 /**
  * سرویس برای دریافت لیست سریال‌ها با فیلتر نقش و صفحه‌بندی
@@ -23,7 +27,7 @@ export const getAllSeriesService = async (
     // TODO: Add filtering options later (status, genre)
   }
 ) => {
-  console.log(
+  logger.debug(
     `Workspaceing series list for user ${user.id} (Role: ${user.role}) with options:`,
     { page, limit, sortBy, sortOrder }
   );
@@ -56,9 +60,9 @@ export const getAllSeriesService = async (
     let whereCondition = {};
     if (user.role === Role.ADMIN) {
       whereCondition = { addedById: user.id }; // ادمین فقط سریال‌های خودش
-      console.log(`Applying series filter: addedById = ${user.id}`);
+      logger.debug(`Applying series filter: addedById = ${user.id}`);
     } else if (user.role !== Role.SUPER_ADMIN) {
-      console.warn(
+      logger.warn(
         `User role ${user.role} not allowed for series list. Returning empty.`
       );
       return {
@@ -97,7 +101,7 @@ export const getAllSeriesService = async (
     const totalSeries = await prisma.series.count({ where: whereCondition });
     const totalPages = Math.ceil(totalSeries / take);
 
-    console.log(
+    logger.debug(
       `Found ${series.length} series (Total matching criteria: ${totalSeries})`
     );
     return {
@@ -108,7 +112,7 @@ export const getAllSeriesService = async (
       limit: take,
     };
   } catch (error) {
-    console.error('Error fetching series list:', error);
+    logger.error('Error fetching series list:', error);
     throw error; // ارسال به errorHandler
   }
 };
@@ -120,7 +124,7 @@ export const getAllSeriesService = async (
  * @throws {AppError} - اگر سریال یافت نشد یا خطای دیگری رخ دهد
  */
 export const getSeriesByIdService = async (seriesId) => {
-  console.log(`Workspaceing details for series ID: ${seriesId}`);
+  logger.debug(`Workspaceing details for series ID: ${seriesId}`);
   try {
     // از findUniqueOrThrow استفاده می‌کنیم تا اگر یافت نشد، خودش خطای Not Found بدهد
     const series = await prisma.series.findUniqueOrThrow({
@@ -200,10 +204,10 @@ export const getSeriesByIdService = async (seriesId) => {
         addedBy: { select: { id: true, name: true, email: true } }, // ادمین اضافه‌کننده
       },
     });
-    console.log(`Series details found for ID: ${seriesId}`);
+    logger.debug(`Series details found for ID: ${seriesId}`);
     return series; // بازگرداندن آبجکت کامل سریال
   } catch (error) {
-    console.error(`Error fetching series ${seriesId}:`, error);
+    logger.error(`Error fetching series ${seriesId}:`, error);
     // بررسی خطای Prisma not found (P2025)
     if (error.code === 'P2025') {
       throw new AppError(`سریالی با شناسه ${seriesId} یافت نشد.`, 404);
@@ -219,6 +223,27 @@ export const getSeriesByIdService = async (seriesId) => {
  * @param {string} userId -> for How Added this Series
  * @returns {Promise<object>}
  */
+
+// Run async work over a list with a bounded number of concurrent tasks,
+// preserving result order. createSeriesService uses this so importing a
+// long series no longer performs hundreds of strictly sequential
+// Cloudinary/TMDB round-trips inside a single HTTP request.
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const runners = Array.from(
+    { length: Math.max(1, Math.min(limit, items.length)) },
+    async () => {
+      while (nextIndex < items.length) {
+        const current = nextIndex++;
+        results[current] = await worker(items[current], current);
+      }
+    }
+  );
+  await Promise.all(runners);
+  return results;
+}
+
 export const createSeriesService = async (inputData, userId) => {
   const { tmdbId, status } = inputData;
   const parsedTmdbId = parseInt(tmdbId, 10);
@@ -227,7 +252,7 @@ export const createSeriesService = async (inputData, userId) => {
   if (isNaN(parsedTmdbId) || parsedTmdbId <= 0) {
     throw new AppError('شناسه TMDB نامعتبر است.', 400);
   }
-  console.log(
+  logger.debug(
     `[Create Series] Start for TMDB ID: ${parsedTmdbId} by User: ${userId}`
   );
 
@@ -244,7 +269,7 @@ export const createSeriesService = async (inputData, userId) => {
       );
     }
   } catch (error) {
-    console.error('[Create Series] DB error checking existing series:', error);
+    logger.error('[Create Series] DB error checking existing series:', error);
     // B9: the 409 AppError thrown just above used to be swallowed by this
     // very catch and replaced with a 500.
     if (error instanceof AppError) throw error;
@@ -252,7 +277,7 @@ export const createSeriesService = async (inputData, userId) => {
   }
 
   // ۳. واکشی جزئیات کامل سریال از TMDB
-  console.log(
+  logger.debug(
     `[Create Series] Fetching TMDB details for ID: ${parsedTmdbId}...`
   );
   const tmdbDetails = await getTmdbSeriesDetails(parsedTmdbId); // این تابع خودش AppError دارد
@@ -263,7 +288,7 @@ export const createSeriesService = async (inputData, userId) => {
   const tmdbPosterPath = tmdbDetails.poster_path;
   const tmdbBackdropPath = tmdbDetails.backdrop_path;
   const tmdbBaseImageUrl = 'https://image.tmdb.org/t/p/original';
-  console.log('[Create Series] Uploading series images to Cloudinary...');
+  logger.debug('[Create Series] Uploading series images to Cloudinary...');
   let posterCloudinaryUrl = null,
     backdropCloudinaryUrl = null;
   try {
@@ -287,45 +312,41 @@ export const createSeriesService = async (inputData, userId) => {
     ]);
     posterCloudinaryUrl = posterUploadResult?.secure_url || null;
     backdropCloudinaryUrl = backdropUploadResult?.secure_url || null;
-    console.log('[Create Series] Series images upload finished.');
+    logger.debug('[Create Series] Series images upload finished.');
   } catch (uploadError) {
-    console.error(
+    logger.error(
       '[Create Series] Cloudinary series images upload failed:',
       uploadError.message || uploadError
     );
-    console.warn('[Create Series] Proceeding without series poster/backdrop.');
+    logger.warn('[Create Series] Proceeding without series poster/backdrop.');
     // تصمیم بگیرید که آیا بدون عکس ادامه دهید یا خطا دهید
     // throw new AppError("خطا در آپلود تصاویر اصلی سریال.", 500);
   }
 
   // ۵. پردازش و Upsert ژانرها
-  console.log('[Create Series] Upserting genres...');
-  const genreConnectList = [];
+  logger.debug('[Create Series] Upserting genres...');
+  // Bulk upsert like the movie import: createMany + one findMany.
+  let genreConnectList = [];
   if (tmdbDetails.genres && tmdbDetails.genres.length > 0) {
-    for (const tmdbGenre of tmdbDetails.genres) {
-      if (!tmdbGenre.id || !tmdbGenre.name) continue;
-      try {
-        const genre = await prisma.genre.upsert({
-          where: { tmdbId: tmdbGenre.id },
-          update: { name: tmdbGenre.name },
-          create: { tmdbId: tmdbGenre.id, name: tmdbGenre.name },
-          select: { id: true },
-        });
-        genreConnectList.push({ id: genre.id });
-      } catch (genreError) {
-        console.error(
-          `[Create Series] Failed to upsert genre ${tmdbGenre.name} (ID: ${tmdbGenre.id}):`,
-          genreError
-        );
-      }
+    const validGenres = tmdbDetails.genres.filter((g) => g.id && g.name);
+    if (validGenres.length > 0) {
+      await prisma.genre.createMany({
+        data: validGenres.map((g) => ({ tmdbId: g.id, name: g.name })),
+        skipDuplicates: true,
+      });
+      const genres = await prisma.genre.findMany({
+        where: { tmdbId: { in: validGenres.map((g) => g.id) } },
+        select: { id: true },
+      });
+      genreConnectList = genres.map((g) => ({ id: g.id }));
     }
   }
-  console.log(
+  logger.debug(
     `[Create Series] Genres processed: ${genreConnectList.length} genres to connect.`
   );
 
   // ۶. پردازش و Upsert افراد (عوامل) + آپلود عکس آن‌ها
-  console.log('[Create Series] Upserting persons and preparing credits...');
+  logger.debug('[Create Series] Upserting persons and preparing credits...');
   const creditsToCreateInTx = [];
   const personTmdbIdMap = new Map(); // کش کردن personId
   if (tmdbDetails.credits) {
@@ -337,39 +358,43 @@ export const createSeriesService = async (inputData, userId) => {
       ...(tmdbDetails.credits.crew || [])
         .filter((c) => c.job === 'Director' || c.job === 'Creator')
         .map((c) => ({ ...c, type: CreditType.DIRECTOR })),
-      // می‌توانید نقش‌های دیگر را اضافه کنید
     ];
-    for (const credit of relevantCredits) {
-      if (!credit.id || !credit.name) continue;
-      let personId = personTmdbIdMap.get(credit.id);
-      let personImageUrl = null;
-      if (credit.profile_path) {
-        // آپلود عکس شخص
-        try {
-          const personUploadResult = await uploadImageFromUrl(
-            `${tmdbBaseImageUrl}${credit.profile_path}`,
-            {
-              folder: 'parsflix_persons',
-              public_id: `person_${credit.id}`,
-              overwrite: true,
-            }
-          );
-          personImageUrl = personUploadResult?.secure_url || null;
-        } catch (e) {
-          console.error(
-            `[Create Series] Failed to upload image for person ${credit.name}:`,
-            e.message || e
-          );
+    const validCredits = relevantCredits.filter((c) => c.id && c.name);
+    // Unique persons first (one person can be both cast and crew):
+    // upload + upsert each unique person with bounded concurrency
+    // instead of one sequential round-trip per credit.
+    const uniqueCredits = [
+      ...new Map(validCredits.map((c) => [c.id, c])).values(),
+    ];
+    const personResults = await mapWithConcurrency(
+      uniqueCredits,
+      5,
+      async (credit) => {
+        let personImageUrl = null;
+        if (credit.profile_path) {
+          try {
+            const personUploadResult = await uploadImageFromUrl(
+              `${tmdbBaseImageUrl}${credit.profile_path}`,
+              {
+                folder: 'parsflix_persons',
+                public_id: `person_${credit.id}`,
+                overwrite: true,
+              }
+            );
+            personImageUrl = personUploadResult?.secure_url || null;
+          } catch (e) {
+            logger.error(
+              `[Create Series] Failed to upload image for person ${credit.name}:`,
+              e.message || e
+            );
+          }
         }
-      }
-      if (!personId) {
-        // Upsert شخص
         try {
           const person = await prisma.person.upsert({
             where: { tmdbId: credit.id },
             update: {
               name: credit.name,
-              imageUrl: personImageUrl,
+              imageUrl: personImageUrl ?? undefined,
               biography: credit.biography || undefined,
             },
             create: {
@@ -380,154 +405,151 @@ export const createSeriesService = async (inputData, userId) => {
             },
             select: { id: true },
           });
-          personId = person.id;
-          personTmdbIdMap.set(credit.id, personId);
+          return { tmdbId: credit.id, personId: person.id };
         } catch (personError) {
-          console.error(
+          logger.error(
             `[Create Series] Failed to upsert person ${credit.name}:`,
             personError
           );
-          continue;
-        }
-      } else if (personImageUrl) {
-        // آپدیت عکس فرد موجود
-        try {
-          await prisma.person.update({
-            where: { id: personId },
-            data: { imageUrl: personImageUrl },
-          });
-        } catch (personUpdateError) {
-          console.error(
-            `[Create Series] Failed to update image for person ${credit.name}:`,
-            personUpdateError
-          );
+          return { tmdbId: credit.id, personId: null };
         }
       }
-      // اضافه کردن به لیست کردیت‌ها برای ذخیره نهایی در تراکنش
+    );
+    const personIdByTmdbId = new Map(
+      personResults
+        .filter((r) => r.personId)
+        .map((r) => [r.tmdbId, r.personId])
+    );
+    for (const credit of validCredits) {
+      const personId = personIdByTmdbId.get(credit.id);
+      if (!personId) continue;
       creditsToCreateInTx.push({
         personId: personId,
         role: credit.type,
-        characterName: credit.character || null,
+        characterName: credit.character || '',
       });
     }
   }
-  console.log(
+  logger.debug(
     `[Create Series] Persons processed: ${creditsToCreateInTx.length} credits to create later.`
   );
 
   // ۷. آماده‌سازی داده‌های فصل‌ها و قسمت‌ها (واکشی جزئیات و آپلود عکس‌ها قبل از تراکنش)
-  console.log('[Create Series] Preparing seasons and episodes data...');
+  logger.debug('[Create Series] Preparing seasons and episodes data...');
   const seasonsWithEpisodesData = []; // شامل اطلاعات فصل و آرایه قسمت‌هایش
   if (tmdbDetails.seasons && tmdbDetails.seasons.length > 0) {
-    for (const tmdbSeason of tmdbDetails.seasons) {
-      const seasonNumber = tmdbSeason.season_number;
-      if (seasonNumber === undefined || seasonNumber === null) continue;
-      console.log(
-        `[Create Series] Processing data for season ${seasonNumber}...`
-      );
-      let seasonPosterUrl = null;
-      if (tmdbSeason.poster_path) {
-        // آپلود پوستر فصل
+    const validSeasons = tmdbDetails.seasons.filter(
+      (s) => s.season_number !== undefined && s.season_number !== null
+    );
+    // Seasons are prepared with bounded concurrency (poster upload +
+    // TMDB season fetch + episode still uploads) instead of strictly one
+    // after another — for long series the sequential version held a
+    // single admin HTTP request open for minutes and timed out.
+    const preparedSeasons = await mapWithConcurrency(
+      validSeasons,
+      3,
+      async (tmdbSeason) => {
+        const seasonNumber = tmdbSeason.season_number;
+        let seasonPosterUrl = null;
+        if (tmdbSeason.poster_path) {
+          try {
+            const result = await uploadImageFromUrl(
+              `${tmdbBaseImageUrl}${tmdbSeason.poster_path}`,
+              {
+                folder: 'parsflix_season_posters',
+                public_id: `series_${parsedTmdbId}_season_${seasonNumber}_poster`,
+                overwrite: true,
+              }
+            );
+            seasonPosterUrl = result?.secure_url || null;
+          } catch (e) {
+            logger.error(
+              `[Create Series] Failed to upload poster for season ${seasonNumber}:`,
+              e.message || e
+            );
+          }
+        }
+        const seasonDataForTx = {
+          tmdbId: tmdbSeason.id,
+          seasonNumber: seasonNumber,
+          name: tmdbSeason.name,
+          overview: tmdbSeason.overview,
+          airDate: tmdbSeason.air_date ? new Date(tmdbSeason.air_date) : null,
+          posterPath: seasonPosterUrl,
+          episodeCount: tmdbSeason.episode_count,
+        };
+        const episodesDataForTx = [];
         try {
-          const result = await uploadImageFromUrl(
-            `${tmdbBaseImageUrl}${tmdbSeason.poster_path}`,
-            {
-              folder: 'parsflix_season_posters',
-              public_id: `series_${parsedTmdbId}_season_${seasonNumber}_poster`,
-              overwrite: true,
-            }
+          const seasonDetails = await getTmdbSeasonDetails(
+            parsedTmdbId,
+            seasonNumber
           );
-          seasonPosterUrl = result?.secure_url || null;
-        } catch (e) {
-          console.error(
-            `[Create Series] Failed to upload poster for season ${seasonNumber}:`,
-            e.message || e
+          if (seasonDetails?.episodes && seasonDetails.episodes.length > 0) {
+            const validEpisodes = seasonDetails.episodes.filter(
+              (e) => e.id && e.episode_number
+            );
+            const episodeResults = await mapWithConcurrency(
+              validEpisodes,
+              6,
+              async (tmdbEpisode) => {
+                let episodeStillUrl = null;
+                if (tmdbEpisode.still_path) {
+                  try {
+                    const result = await uploadImageFromUrl(
+                      `${tmdbBaseImageUrl}${tmdbEpisode.still_path}`,
+                      {
+                        folder: 'parsflix_episode_stills',
+                        public_id: `series_${parsedTmdbId}_s${seasonNumber}_e${tmdbEpisode.episode_number}_still`,
+                        overwrite: true,
+                      }
+                    );
+                    episodeStillUrl = result?.secure_url || null;
+                  } catch (e) {
+                    logger.error(
+                      `[Create Series] Failed to upload still for S${seasonNumber}E${tmdbEpisode.episode_number}:`,
+                      e.message || e
+                    );
+                  }
+                }
+                return {
+                  tmdbId: tmdbEpisode.id,
+                  episodeNumber: tmdbEpisode.episode_number,
+                  seasonNumber: seasonNumber,
+                  title: tmdbEpisode.name,
+                  overview: tmdbEpisode.overview,
+                  airDate: tmdbEpisode.air_date
+                    ? new Date(tmdbEpisode.air_date)
+                    : null,
+                  runtime: tmdbEpisode.runtime,
+                  stillPath: episodeStillUrl,
+                };
+              }
+            );
+            episodesDataForTx.push(...episodeResults);
+          }
+        } catch (seasonDetailError) {
+          logger.error(
+            `[Create Series] Failed to fetch/process details for season ${seasonNumber}:`,
+            seasonDetailError.message || seasonDetailError
           );
         }
+        return {
+          seasonData: seasonDataForTx,
+          episodesData: episodesDataForTx,
+        };
       }
-      // آماده‌سازی داده‌های فصل
-      const seasonDataForTx = {
-        tmdbId: tmdbSeason.id,
-        seasonNumber: seasonNumber,
-        name: tmdbSeason.name,
-        overview: tmdbSeason.overview,
-        airDate: tmdbSeason.air_date ? new Date(tmdbSeason.air_date) : null,
-        posterPath: seasonPosterUrl,
-        episodeCount: tmdbSeason.episode_count,
-      };
-      const episodesDataForTx = [];
-
-      // واکشی جزئیات فصل و قسمت‌ها از TMDB
-      try {
-        const seasonDetails = await getTmdbSeasonDetails(
-          parsedTmdbId,
-          seasonNumber
-        );
-        if (seasonDetails?.episodes && seasonDetails.episodes.length > 0) {
-          console.log(
-            `[Create Series] Processing ${seasonDetails.episodes.length} episodes for season ${seasonNumber}...`
-          );
-          for (const tmdbEpisode of seasonDetails.episodes) {
-            if (!tmdbEpisode.id || !tmdbEpisode.episode_number) continue;
-            // آپلود عکس صحنه قسمت
-            let episodeStillUrl = null;
-            if (tmdbEpisode.still_path) {
-              try {
-                const result = await uploadImageFromUrl(
-                  `${tmdbBaseImageUrl}${tmdbEpisode.still_path}`,
-                  {
-                    folder: 'parsflix_episode_stills',
-                    public_id: `series_${parsedTmdbId}_s${seasonNumber}_e${tmdbEpisode.episode_number}_still`,
-                    overwrite: true,
-                  }
-                );
-                episodeStillUrl = result?.secure_url || null;
-              } catch (e) {
-                console.error(
-                  `[Create Series] Failed to upload still for S${seasonNumber}E${tmdbEpisode.episode_number}:`,
-                  e.message || e
-                );
-              }
-            }
-            // ذخیره اطلاعات قسمت برای ایجاد در تراکنش
-            episodesDataForTx.push({
-              tmdbId: tmdbEpisode.id,
-              episodeNumber: tmdbEpisode.episode_number,
-              seasonNumber: seasonNumber,
-              title: tmdbEpisode.name,
-              overview: tmdbEpisode.overview,
-              airDate: tmdbEpisode.air_date
-                ? new Date(tmdbEpisode.air_date)
-                : null,
-              runtime: tmdbEpisode.runtime,
-              stillPath: episodeStillUrl,
-            });
-          } // پایان حلقه قسمت‌ها
-        } // پایان if episodes
-      } catch (seasonDetailError) {
-        console.error(
-          `[Create Series] Failed to fetch/process details for season ${seasonNumber}:`,
-          seasonDetailError.message || seasonDetailError
-        );
-      }
-
-      // اضافه کردن داده‌های فصل به همراه قسمت‌هایش
-      seasonsWithEpisodesData.push({
-        seasonData: seasonDataForTx,
-        episodesData: episodesDataForTx,
-      });
-    } // پایان حلقه فصل‌ها
-  }
-  console.log('[Create Series] Finished preparing external data.');
+    );
+    seasonsWithEpisodesData.push(...preparedSeasons);
+  }  logger.debug('[Create Series] Finished preparing external data.');
   // --- پایان عملیات خارجی ---
 
   // --- شروع Transaction Prisma ---
-  console.log('[Create Series] Starting database transaction...');
+  logger.debug('[Create Series] Starting database transaction...');
   try {
     const createdSeriesDetails = await prisma.$transaction(
       async (tx) => {
         // ۸. ایجاد رکورد سریال
-        console.log('TX: Creating series record...');
+        logger.debug('TX: Creating series record...');
         const seriesStatusEnumValue =
           status && Object.values(SeriesStatus).includes(status)
             ? SeriesStatus[status]
@@ -566,11 +588,11 @@ export const createSeriesService = async (inputData, userId) => {
           },
           select: { id: true },
         });
-        console.log(`TX: Series record created with ID: ${newSeries.id}`);
+        logger.debug(`TX: Series record created with ID: ${newSeries.id}`);
 
         // ۹. ایجاد رکورد فصل‌ها و قسمت‌ها
         if (seasonsWithEpisodesData.length > 0) {
-          console.log(
+          logger.debug(
             `TX: Processing ${seasonsWithEpisodesData.length} seasons for creation...`
           );
           for (const seasonGroup of seasonsWithEpisodesData) {
@@ -578,12 +600,12 @@ export const createSeriesService = async (inputData, userId) => {
               ...seasonGroup.seasonData,
               seriesId: newSeries.id,
             };
-            console.log(`TX: Creating season ${seasonData.seasonNumber}...`);
+            logger.debug(`TX: Creating season ${seasonData.seasonNumber}...`);
             const createdSeason = await tx.season.create({
               data: seasonData,
               select: { id: true }, // ID فصل ایجاد شده را بگیر
             });
-            console.log(
+            logger.debug(
               `TX: Season ${seasonData.seasonNumber} created with ID ${createdSeason.id}.`
             );
 
@@ -596,24 +618,24 @@ export const createSeriesService = async (inputData, userId) => {
             );
 
             if (episodesDataWithSeasonId.length > 0) {
-              console.log(
+              logger.debug(
                 `TX: Creating ${episodesDataWithSeasonId.length} episode records for season ${seasonData.seasonNumber}...`
               );
               await tx.episode.createMany({
                 data: episodesDataWithSeasonId,
                 skipDuplicates: true,
               });
-              console.log(
+              logger.debug(
                 `TX: Episodes created for season ${seasonData.seasonNumber}.`
               );
             }
           }
-          console.log('TX: Finished creating seasons and episodes.');
+          logger.debug('TX: Finished creating seasons and episodes.');
         }
 
         // ۱۰. ایجاد رکوردهای SeriesCredit
         if (creditsToCreateInTx.length > 0) {
-          console.log(
+          logger.debug(
             `TX: Creating ${creditsToCreateInTx.length} series credit records...`
           );
           const creditDataToInsert = creditsToCreateInTx.map((c) => ({
@@ -626,11 +648,11 @@ export const createSeriesService = async (inputData, userId) => {
             data: creditDataToInsert,
             skipDuplicates: true,
           });
-          console.log('TX: Series credit records created.');
+          logger.debug('TX: Series credit records created.');
         }
 
         // ۱۱. واکشی نهایی سریال با جزئیات کامل
-        console.log('TX: Fetching final created series details...');
+        logger.debug('TX: Fetching final created series details...');
         const finalSeries = await tx.series.findUnique({
           where: { id: newSeries.id },
           select: {
@@ -712,21 +734,18 @@ export const createSeriesService = async (inputData, userId) => {
       { timeout: 60000 }
     ); // ۶۰ ثانیه تایم‌اوت برای تراکنش دیتابیس
 
-    console.log(
+    logger.debug(
       `[Create Series Service] Transaction successful. Process completed for TMDB ID: ${parsedTmdbId}`
     );
     return createdSeriesDetails;
   } catch (error) {
-    console.error(
+    logger.error(
       '[Create Series Service] Error during database transaction:',
       error
     );
     if (error instanceof AppError) throw error;
     // خطای Prisma یا ناشناخته دیگر
-    throw new AppError(
-      `خطا در ذخیره اطلاعات سریال در دیتابیس: ${error.message || error}`,
-      500
-    );
+    throw new AppError('خطا در ذخیره اطلاعات سریال در دیتابیس.', 500);
   }
 };
 // End of createSeriesService
@@ -738,12 +757,24 @@ export const createSeriesService = async (inputData, userId) => {
  * @returns {Promise<boolean>} - true در صورت موفقیت
  */
 export const deleteSeriesService = async (seriesId, user) => {
-  console.log(`Admin ${user.id} attempting to delete series ${seriesId}.`);
+  logger.debug(`Admin ${user.id} attempting to delete series ${seriesId}.`);
 
   // ۱. پیدا کردن سریال و ادمین اضافه‌کننده
   const series = await prisma.series.findUnique({
     where: { id: seriesId },
-    select: { id: true, title: true, addedById: true },
+    select: {
+      id: true,
+      title: true,
+      addedById: true,
+      posterPath: true,
+      backdropPath: true,
+      seasons: {
+        select: {
+          posterPath: true,
+          episodes: { select: { stillPath: true } },
+        },
+      },
+    },
   });
 
   if (!series) {
@@ -764,12 +795,25 @@ export const deleteSeriesService = async (seriesId, user) => {
     await prisma.series.delete({
       where: { id: seriesId },
     });
-    console.log(
+    // Destroy every Cloudinary asset of the series (poster, backdrop,
+    // season posters, episode stills) — they used to be orphaned.
+    const assetUrls = [
+      series.posterPath,
+      series.backdropPath,
+      ...(series.seasons || []).flatMap((season) => [
+        season.posterPath,
+        ...(season.episodes || []).map((ep) => ep.stillPath),
+      ]),
+    ].filter(Boolean);
+    await mapWithConcurrency(assetUrls, 6, (url) =>
+      deleteImageFromCloudinary(url)
+    );
+    logger.debug(
       `Series <span class="math-inline">\{seriesId\} \(</span>{series.title}) deleted successfully by admin ${user.id}.`
     );
     return true;
   } catch (error) {
-    console.error(`Error deleting series ${seriesId}:`, error);
+    logger.error(`Error deleting series ${seriesId}:`, error);
     // بررسی خطاهای احتمالی Prisma
     // if (error instanceof Prisma.PrismaClientKnownRequestError) { ... }
     throw new AppError('خطا در حذف سریال از دیتابیس.', 500);
@@ -784,10 +828,10 @@ export const deleteSeriesService = async (seriesId, user) => {
  * @returns {Promise<object>} - سریال آپدیت شده
  */
 export const updateSeriesService = async (seriesId, updateData, user) => {
-  console.log(
+  logger.debug(
     `Attempting to update series ${seriesId} by user ${user.id} (Role: ${user.role})`
   );
-  console.log('Received updateData:', JSON.stringify(updateData, null, 2)); // لاگ داده دریافتی
+  logger.debug('Received updateData:', JSON.stringify(updateData, null, 2)); // لاگ داده دریافتی
 
   // ۱. پیدا کردن سریال و بررسی دسترسی
   let series;
@@ -879,7 +923,7 @@ export const updateSeriesService = async (seriesId, updateData, user) => {
       relationUpdates.genres = {
         set: updateData.genreIds.map((id) => ({ id: id })),
       };
-      console.log(
+      logger.debug(
         `Preparing to set genres for series ${seriesId} to IDs:`,
         updateData.genreIds
       );
@@ -898,8 +942,8 @@ export const updateSeriesService = async (seriesId, updateData, user) => {
   // --->>> ترکیب داده‌ها <<<---
   const finalUpdateData = { ...directUpdateData, ...relationUpdates };
   // ------------------------
-  console.log('--- Final Data for prisma.series.update ---');
-  console.log(JSON.stringify(finalUpdateData, null, 2));
+  logger.debug('--- Final Data for prisma.series.update ---');
+  logger.debug(JSON.stringify(finalUpdateData, null, 2));
 
   // ۳. آپدیت سریال در دیتابیس
   try {
@@ -907,18 +951,38 @@ export const updateSeriesService = async (seriesId, updateData, user) => {
       where: { id: seriesId },
       data: finalUpdateData, // <-- استفاده از داده‌های ترکیب شده
       select: {
-        // Select نهایی برای بازگشت به کلاینت
+        // Select نهایی برای بازگشت به کلاینت — هم‌سطح با آپدیت فیلم تا
+        // کلاینت برای دو عملیات هم‌خانواده یک قرارداد واحد ببیند.
         id: true,
-        title: true, // ... سایر فیلدها ...
+        title: true,
+        tmdbId: true,
+        firstAirDate: true,
+        lastAirDate: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        imdbRating: true,
+        rottenTomatoesScore: true,
+        posterPath: true,
+        backdropPath: true,
+        description: true,
+        numberOfSeasons: true,
+        numberOfEpisodes: true,
         genres: { select: { id: true, name: true } }, // <-- ژانرهای آپدیت شده
+        credits: {
+          select: {
+            role: true,
+            characterName: true,
+            person: { select: { id: true, name: true, imageUrl: true } },
+          },
+        },
         addedBy: { select: { id: true, name: true, email: true } },
-        // ... سایر select ها ...
       },
     });
-    console.log(`Series ${seriesId} updated successfully.`);
+    logger.debug(`Series ${seriesId} updated successfully.`);
     return updatedSeries;
   } catch (error) {
-    console.error(`Error updating series ${seriesId} in DB:`, error);
+    logger.error(`Error updating series ${seriesId} in DB:`, error);
     throw new AppError('خطا در به‌روزرسانی سریال در دیتابیس.', 500);
   }
 };
@@ -939,7 +1003,7 @@ export const updateSeriesImageService = async (
   fileObject,
   imageType
 ) => {
-  console.log(
+  logger.debug(
     `[Update Series Image] Start for ${imageType}, Series ID: ${seriesId} by User: ${userId}`
   );
 
@@ -969,12 +1033,17 @@ export const updateSeriesImageService = async (
           ? 'parsflix_series_posters'
           : 'parsflix_series_backdrops';
       const public_id = `series_${seriesId}_${imageType}`; // نامگذاری یکتا برای بازنویسی
-      console.log(
+      logger.debug(
         `[Update Series Image] Uploading to Cloudinary folder: ${folder}, public_id: ${public_id}`
       );
 
       const uploadStream = cloudinary.uploader.upload_stream(
-        { folder: folder, public_id: public_id, overwrite: true },
+        {
+          folder: folder,
+          public_id: public_id,
+          overwrite: true,
+          resource_type: 'image',
+        },
         (error, result) => {
           if (error)
             return reject(
@@ -1001,7 +1070,7 @@ export const updateSeriesImageService = async (
   try {
     const uploadResult = await uploadToCloudinary(fileObject.buffer);
     const newImageUrl = uploadResult.secure_url;
-    console.log(`[Update Series Image] ${imageType} uploaded: ${newImageUrl}`);
+    logger.debug(`[Update Series Image] ${imageType} uploaded: ${newImageUrl}`);
 
     // ۴. آپدیت دیتابیس
     const fieldToUpdate =
@@ -1019,12 +1088,12 @@ export const updateSeriesImageService = async (
         addedBy: { select: { id: true, name: true } },
       },
     });
-    console.log(
+    logger.debug(
       `[Update Series Image] Series ${seriesId} ${fieldToUpdate} updated in DB.`
     );
     return updatedSeries;
   } catch (error) {
-    console.error(`[Update Series Image] Error for ${imageType}:`, error);
+    logger.error(`[Update Series Image] Error for ${imageType}:`, error);
     // اگر خطا از AppError بود، دوباره پرتاب کن، وگرنه خطای عمومی بساز
     if (error instanceof AppError) throw error;
     throw new AppError(error.message || `خطا در آپلود/ذخیره ${imageType}`, 500);

@@ -4,12 +4,12 @@ import { Vazirmatn } from 'next/font/google'; // ایمپورت فونت وزی�
 import './globals.css';
 import Providers from '@/components/providers/Providers';
 
-// پیکربندی فونت وزیرمتن
+// پیکربندی فونت وزیرمتن — فقط وزن‌هایی که واقعاً در رابط استفاده می‌شوند
+// تا فونت اضافی دانلود نشود.
 const vazirmatn = Vazirmatn({
   subsets: ['arabic', 'latin'], // شامل حروف فارسی ('arabic') و لاتین
   display: 'swap', // فونت جایگزین تا زمان لود شدن نمایش داده شود
-  // می‌توانید وزن‌های مورد نیاز را مشخص کنید:
-  // weight: ['100', '200', '300', '400', '500', '600', '700', '800', '900']
+  weight: ['400', '500', '700', '800', '900'],
 });
 
 // می‌توانید Metadata را هم به‌روز کنید

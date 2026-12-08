@@ -10,7 +10,7 @@ import {
   uploadSeriesBackdropController,
   uploadSeriesPosterController,
 } from '../../controllers/admin/seriesController.js';
-import upload from '../../middlewares/uploadMiddleware.js';
+import upload, { verifyImageContent } from '../../middlewares/uploadMiddleware.js';
 import { validate } from '../../middlewares/validationMiddleware.js';
 import { Role } from '@prisma/client';
 import {
@@ -27,6 +27,7 @@ router.put(
   protect,
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('posterImage'),
+  verifyImageContent,
   uploadSeriesPosterController
 );
 router.put(
@@ -34,6 +35,7 @@ router.put(
   protect,
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('backdropImage'),
+  verifyImageContent,
   uploadSeriesBackdropController
 );
 

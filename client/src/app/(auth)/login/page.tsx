@@ -1,4 +1,5 @@
 "use client";
+import { logger } from '@/lib/logger';
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,8 +10,6 @@ import {
   Typography,
   TextField,
   Button,
-  Checkbox,
-  FormControlLabel,
   Paper,
   InputAdornment,
   IconButton,
@@ -154,13 +153,6 @@ const FormLink = styled(Link)(() => ({
   },
 }));
 
-const StyledCheckbox = styled(Checkbox)(() => ({
-  color: "rgba(255, 255, 255, 0.7)",
-  "&.Mui-checked": {
-    color: "#e50914",
-  },
-}));
-
 export default function LoginPage() {
   // Dispatch for redux
   const dispatch = useDispatch<AppDispatch>();
@@ -172,7 +164,6 @@ export default function LoginPage() {
   // States
   const [credentials, setCredentials] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [validationErrors, setValidationErrors] = useState({
     email: "",
     password: "",
@@ -204,7 +195,7 @@ export default function LoginPage() {
       (error.code === "ACTIVATION_PENDING" ||
         error.code === "ACTIVATION_RESENT")
     ) {
-      console.log(
+      logger.debug(
         `Redirecting to activate-account due to error code: ${error.code}`
       );
       router.push(
@@ -227,7 +218,7 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       const idToken = await user.getIdToken();
-      console.log("Google ID Token:", idToken ? "Received" : "Not Received");
+      logger.debug("Google ID Token:", idToken ? "Received" : "Not Received");
       if (idToken) {
         const actionResult = await dispatch(signInWithGoogle(idToken));
         if (signInWithGoogle.fulfilled.match(actionResult)) {
@@ -237,9 +228,16 @@ export default function LoginPage() {
         }
       }
     } catch (error) {
-      console.error("Google Sign-In Error:", error);
-      // می‌توانید خطا را به صورت لوکال نمایش دهید یا یک اکشن Redux برای ثبت خطا dispatch کنید
-      // dispatch(setError(error.message || "خطا در ورود با گوگل"));
+      // خطای ورود با گوگل باید به کاربر بازخورد داده شود، نه اینکه بی‌صدا
+      // بلعیده شود (بستن پاپ‌آپ، خطای شبکه یا رد شدن توکن).
+      dispatch(
+        setAuthError({
+          message:
+            error instanceof Error && error.message
+              ? 'خطا در ورود با گوگل. لطفاً دوباره تلاش کنید.'
+              : 'خطا در ورود با گوگل. لطفاً دوباره تلاش کنید.',
+        })
+      );
     }
   };
 
@@ -483,7 +481,11 @@ export default function LoginPage() {
                   endAdornment: (
                     <InputAdornment position='end'>
                       <IconButton
-                        aria-label='toggle password visibility'
+                        aria-label={
+                          showPassword
+                            ? 'پنهان کردن رمز عبور'
+                            : 'نمایش رمز عبور'
+                        }
                         onClick={togglePasswordVisibility}
                         edge='end'
                         sx={{ color: "rgba(255, 255, 255, 0.7)" }}
@@ -496,34 +498,18 @@ export default function LoginPage() {
               }}
             />
 
-            {/* گزینه مرا به خاطر بسپار و فراموشی رمز عبور */}
+            {/* فراموشی رمز عبور — چک‌باکس «مرا به خاطر بسپار» حذف شد چون
+                API از آن پشتیبانی نمی‌کند و ماندگاری نشست کاملاً سمت
+                سرور تعیین می‌شود؛ نمایش گزینه‌ای بدون اثر، گمراه‌کننده بود */}
             <Box
               sx={{
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-between",
+                justifyContent: "flex-end",
                 flexWrap: "wrap",
                 mb: 2,
               }}
             >
-              <FormControlLabel
-                control={
-                  <StyledCheckbox
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                  />
-                }
-                label={
-                  <Typography
-                    variant='body2'
-                    sx={{ color: "rgba(255, 255, 255, 0.7)" }}
-                  >
-                    مرا به خاطر بسپار
-                  </Typography>
-                }
-                sx={{ mr: 0 }}
-              />
-
               <FormLink href='/forgot-password'>
                 <Typography
                   variant='body2'

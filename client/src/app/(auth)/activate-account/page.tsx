@@ -1,4 +1,5 @@
 "use client";
+import { logger } from '@/lib/logger';
 
 import React, {
   Suspense,
@@ -308,7 +309,7 @@ function ActivateAccountPageInner() {
       startResendTimer();
     } catch (err) {
       // Error is handled by the slice and displayed via selectAuthError
-      console.error("Resend failed:", err);
+      logger.error("Resend failed:", err);
     }
   };
   if (isCheckingAuth || isLoading) {

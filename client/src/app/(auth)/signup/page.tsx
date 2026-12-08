@@ -1,4 +1,5 @@
 "use client";
+import { logger } from '@/lib/logger';
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -220,7 +221,7 @@ export default function SignupPage() {
   }, [dispatch]);
   // --- Effect برای ریدایرکت پس از ثبت‌نام موفق ---
   useEffect(() => {
-    console.log("signup page ----------------->", activationMessage);
+    logger.debug("signup page ----------------->", activationMessage);
 
     if (activationMessage && !error) {
       router.push(
@@ -299,7 +300,7 @@ export default function SignupPage() {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       const idToken = await user.getIdToken();
-      console.log("Google ID Token:", idToken ? "Received" : "Not Received");
+      logger.debug("Google ID Token:", idToken ? "Received" : "Not Received");
       if (idToken) {
         const actionResult = await dispatch(signInWithGoogle(idToken));
         if (signInWithGoogle.fulfilled.match(actionResult)) {
@@ -309,7 +310,7 @@ export default function SignupPage() {
         }
       }
     } catch (error) {
-      console.error("Google Sign-In Error:", error);
+      logger.error("Google Sign-In Error:", error);
       // می‌توانید خطا را به صورت لوکال نمایش دهید یا یک اکشن Redux برای ثبت خطا dispatch کنید
       // dispatch(setError(error.message || "خطا در ورود با گوگل"));
     }
@@ -547,7 +548,11 @@ export default function SignupPage() {
                 endAdornment: (
                   <InputAdornment position='end'>
                     <IconButton
-                      aria-label='toggle password visibility'
+                      aria-label={
+                        showPassword
+                          ? 'پنهان کردن رمز عبور'
+                          : 'نمایش رمز عبور'
+                      }
                       onClick={handleTogglePassword}
                       edge='end'
                       sx={{ color: "rgba(255, 255, 255, 0.7)" }}
@@ -588,7 +593,11 @@ export default function SignupPage() {
                 endAdornment: (
                   <InputAdornment position='end'>
                     <IconButton
-                      aria-label='toggle password visibility'
+                      aria-label={
+                        showConfirmPassword
+                          ? 'پنهان کردن تکرار رمز عبور'
+                          : 'نمایش تکرار رمز عبور'
+                      }
                       onClick={handleToggleConfirmPassword}
                       edge='end'
                       sx={{ color: "rgba(255, 255, 255, 0.7)" }}

@@ -6,7 +6,7 @@ import {
   updateEpisodeController,
   uploadEpisodeStillController,
 } from '../../controllers/admin/episodeController.js';
-import upload from '../../middlewares/uploadMiddleware.js'; // multer
+import upload, { verifyImageContent } from '../../middlewares/uploadMiddleware.js'; // multer
 import { Role } from '@prisma/client';
 
 const router = express.Router();
@@ -27,6 +27,7 @@ router.put(
   '/:id/still',
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('stillImage'),
+  verifyImageContent,
   uploadEpisodeStillController
 ); // نام فیلد: stillImage
 

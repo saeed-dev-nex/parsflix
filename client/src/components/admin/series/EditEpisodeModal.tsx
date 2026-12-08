@@ -173,6 +173,7 @@ export default function EditEpisodeModal({
               {isLoadingStillUpload ? (
                 <CircularProgress />
               ) : stillPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element -- پیش‌نمایش blob لوکال؛ next/image از blob URL پشتیبانی نمی‌کند
                 <img
                   src={stillPreview}
                   alt='عکس صحنه'

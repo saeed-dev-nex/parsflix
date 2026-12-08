@@ -5,12 +5,13 @@ import {
   getPublicMoviesService,
 } from '../../services/public/publicMovieService.js';
 import AppError from '../../utils/AppError.js';
+import logger from '../../utils/logger.js';
 
 /**
  * کنترلر برای دریافت لیست فیلم‌های عمومی
  */
 export const getPublicMoviesList = async (req, res, next) => {
-  console.log('--- Entered getPublicMoviesList Controller ---');
+  logger.debug('--- Entered getPublicMoviesList Controller ---');
   try {
     // --->>> استخراج کامل و صحیح تمام پارامترهای مورد انتظار از req.query <<<---
     const {
@@ -26,7 +27,7 @@ export const getPublicMoviesList = async (req, res, next) => {
     } = req.query;
     // ----------------------------------------------------------------------
 
-    console.log('[PublicMovieController] Received query params:', req.query); // لاگ برای بررسی
+    logger.debug('[PublicMovieController] Received query params:', req.query); // لاگ برای بررسی
 
     const result = await getPublicMoviesService({
       page: page ? parseInt(page) : undefined,
@@ -48,7 +49,7 @@ export const getPublicMoviesList = async (req, res, next) => {
  * کنترلر برای دریافت جزئیات یک فیلم عمومی
  */
 export const getPublicMovieDetails = async (req, res, next) => {
-  console.log(
+  logger.debug(
     `--- Entered getPublicMovieDetails Controller for ID: ${req.params.idOrTmdbIdOrSlug} ---`
   );
   try {
@@ -64,7 +65,7 @@ export const getPublicMovieDetails = async (req, res, next) => {
 };
 
 export const getMovieFilterOptionsController = async (req, res, next) => {
-  console.log('--- Entered getMovieFilterOptionsController ---');
+  logger.debug('--- Entered getMovieFilterOptionsController ---');
   try {
     const filterOptions = await getMovieFilterOptionsService();
     res.status(200).json({

@@ -1,4 +1,5 @@
 'use client';
+import { logger } from '@/lib/logger';
 import type { ApiError } from '@/lib/apiHelper';
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -77,7 +78,7 @@ export default function AdminMoviesPage() {
   // -------------------------------------------------------
   // ------------------ Events Handlers ----------------------
   const handlePaginationModelChange = (newModel: GridPaginationModel) => {
-    console.log('Pagination Change:', newModel);
+    logger.debug('Pagination Change:', newModel);
     // آپدیت state محلی که باعث اجرای مجدد useEffect بالا و واکشی داده جدید می‌شود
     setPaginationModel(newModel);
   };
@@ -90,7 +91,7 @@ export default function AdminMoviesPage() {
     setIsAddModalOpen(true); // باز کردن مودال
   };
   const handleAddMovieSuccess = () => {
-    console.log('Movie added successfully, refreshing list...');
+    logger.debug('Movie added successfully, refreshing list...');
     handleCloseAddModal(); // <-- بستن مودال
     loadMovies(paginationModel); // <-- رفرش کردن لیست (واکشی مجدد صفحه فعلی)
     // لیست را دوباره واکشی کن تا فیلم جدید نمایش داده شود
@@ -102,9 +103,9 @@ export default function AdminMoviesPage() {
   const handleConfirmDelete = async () => {
     if (!confirmDeleteState.movieId) return;
 
-    console.log('Confirming delete for movie:', confirmDeleteState.movieId);
+    logger.debug('Confirming delete for movie:', confirmDeleteState.movieId);
     const movieIdToDelete = confirmDeleteState.movieId;
-    console.log('🚀 ~ handleConfirmDelete ~ movieIdToDelete:', movieIdToDelete);
+    logger.debug('🚀 ~ handleConfirmDelete ~ movieIdToDelete:', movieIdToDelete);
 
     handleCloseConfirmDialog(); // بستن دیالوگ
 
@@ -121,7 +122,7 @@ export default function AdminMoviesPage() {
       // loadMovies(paginationModel);
     } catch (err) {
   const apiError = err as ApiError;
-      console.error('Delete failed:', apiError);
+      logger.error('Delete failed:', apiError);
       // نمایش پیام خطا از rejectWithValue
       setSnackbar({
         open: true,
@@ -133,19 +134,19 @@ export default function AdminMoviesPage() {
 
   // --- توابع مربوط به حذف ---
   const handleDeleteMovie = (id: string) => {
-    console.log('Delete movie requested:', id);
+    logger.debug('Delete movie requested:', id);
     // ذخیره ID فیلم و باز کردن دیالوگ تایید
     setConfirmDeleteState({ open: true, movieId: id });
   };
   const handleUpdateMovieSuccess = () => {
-    console.log('Movie updated successfully, refreshing list...');
+    logger.debug('Movie updated successfully, refreshing list...');
     handleCloseEditModal(); // بستن مودال ویرایش
     loadMovies(paginationModel); // رفرش کردن لیست
     // نمایش Snackbar موفقیت (اگر در مودال مدیریت نشده باشد)
   };
 
   const handleViewMovie = (id: string) => {
-    console.log('View movie clicked:', id);
+    logger.debug('View movie clicked:', id);
     // TODO: Implement view movie functionality
   };
   // ------------------
@@ -158,7 +159,7 @@ export default function AdminMoviesPage() {
   // -------------------------
   // Edit movie Handlers
   const handleEditMovie = (id: string) => {
-    console.log('Edit movie clicked:', id);
+    logger.debug('Edit movie clicked:', id);
     setEditModalState({ open: true, movieId: id });
   };
   const handleCloseEditModal = () => {

@@ -16,7 +16,7 @@ import {
   createMovieSchema,
   updateMovieSchema,
 } from '../../validations/movieValidation.js';
-import upload from '../../middlewares/uploadMiddleware.js';
+import upload, { verifyImageContent } from '../../middlewares/uploadMiddleware.js';
 
 const router = express.Router();
 // All routes in this router are protected and login is require  and restricted to admin and super admins
@@ -45,8 +45,9 @@ router.get(
 router.post(
   '/',
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
+  validate(createMovieSchema),
   createMovieController
-); // فعلا بدون ولیدیشن
+);
 router.put(
   '/:id',
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
@@ -60,12 +61,14 @@ router.put(
   '/:id/poster',
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('posterImage'),
+  verifyImageContent,
   updateMoviePosterController
 );
 router.put(
   '/:id/backdrop',
   restrictTo(Role.ADMIN, Role.SUPER_ADMIN),
   upload.single('backdropImage'),
+  verifyImageContent,
   updateMovieBackdropController
 );
 

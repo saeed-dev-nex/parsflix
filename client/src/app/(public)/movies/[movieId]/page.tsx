@@ -8,6 +8,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Alert,
   Avatar,
@@ -24,6 +25,8 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import StarIcon from '@mui/icons-material/Star';
 import { apiGet } from '@/lib/apiHelper';
 import type { ApiError } from '@/lib/apiHelper';
+import CommentsSection from '@/components/features/comments/CommentsSection';
+import RatingWidget from '@/components/features/comments/RatingWidget';
 
 interface MovieCredit {
   role: string;
@@ -115,30 +118,45 @@ export default function MovieDetailsPage() {
   const releaseYear = movie.releaseDate
     ? new Date(movie.releaseDate).getFullYear()
     : null;
+  // trailerUrl comes from admin-entered data: only allow http(s) URLs so a
+  // stored value like `javascript:...` can never become a clickable href.
+  const safeTrailerUrl =
+    movie.trailerUrl &&
+    (movie.trailerUrl.startsWith('https://') ||
+      movie.trailerUrl.startsWith('http://'))
+      ? movie.trailerUrl
+      : null;
   const directors = movie.credits.filter((c) => c.role === 'DIRECTOR');
   const actors = movie.credits.filter((c) => c.role === 'ACTOR');
 
   return (
     <Box>
-      {/* Backdrop header */}
+      {/* Backdrop header — بک‌دراپ با next/image برای بهینه‌سازی و LCP بهتر */}
       <Box
         sx={{
           position: 'relative',
           minHeight: { xs: 320, md: 440 },
-          backgroundImage: movie.backdropPath
-            ? `url(${movie.backdropPath})`
-            : undefined,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          '&::after': {
-            content: '""',
+          overflow: 'hidden',
+        }}
+      >
+        {movie.backdropPath && (
+          <Image
+            src={movie.backdropPath}
+            alt={movie.title}
+            fill
+            priority
+            sizes='100vw'
+            style={{ objectFit: 'cover', objectPosition: 'center' }}
+          />
+        )}
+        <Box
+          sx={{
             position: 'absolute',
             inset: 0,
             background:
               'linear-gradient(to top, rgba(10,10,10,1) 5%, rgba(10,10,10,0.55) 60%, rgba(10,10,10,0.35))',
-          },
-        }}
-      >
+          }}
+        />
         <Container
           maxWidth='xl'
           sx={{ position: 'relative', zIndex: 1, pt: { xs: 10, md: 16 } }}
@@ -147,16 +165,24 @@ export default function MovieDetailsPage() {
             <Grid size={{ xs: 12, sm: 4, md: 3 }}>
               {movie.posterPath && (
                 <Box
-                  component='img'
-                  src={movie.posterPath}
-                  alt={movie.title}
                   sx={{
+                    position: 'relative',
                     width: '100%',
                     maxWidth: 260,
+                    aspectRatio: '2/3',
                     borderRadius: 2,
+                    overflow: 'hidden',
                     boxShadow: 6,
                   }}
-                />
+                >
+                  <Image
+                    src={movie.posterPath}
+                    alt={movie.title}
+                    fill
+                    sizes='(max-width: 600px) 100vw, 260px'
+                    style={{ objectFit: 'cover' }}
+                  />
+                </Box>
               )}
             </Grid>
             <Grid size={{ xs: 12, sm: 8, md: 9 }}>
@@ -205,9 +231,9 @@ export default function MovieDetailsPage() {
                 ))}
               </Box>
 
-              {movie.trailerUrl && (
+              {safeTrailerUrl && (
                 <Button
-                  href={movie.trailerUrl}
+                  href={safeTrailerUrl}
                   target='_blank'
                   rel='noopener noreferrer'
                   variant='contained'
@@ -217,6 +243,8 @@ export default function MovieDetailsPage() {
                   تماشای تریلر
                 </Button>
               )}
+
+              <RatingWidget targetType='movie' targetId={movie.id} />
             </Grid>
           </Grid>
         </Container>
@@ -287,6 +315,8 @@ export default function MovieDetailsPage() {
             </Grid>
           </>
         )}
+
+        <CommentsSection targetType='movie' targetId={movie.id} />
 
         <Button
           component={Link}

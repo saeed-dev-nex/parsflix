@@ -1,5 +1,14 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5001/api/v1';
+const API_BASE_URL = (() => {
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    // Fail loudly instead of silently calling the visitor's own localhost.
+    throw new Error(
+      'NEXT_PUBLIC_API_BASE_URL is not set. The API base URL must be configured in production.'
+    );
+  }
+  return 'http://localhost:5001/api/v1';
+})();
 
 /**
  * رابط پایه برای آپشن‌های apiGet که شامل پارامترهای کوئری می‌شود
@@ -71,6 +80,9 @@ async function apiFetch(
 ): Promise<ApiResponse> {
   const url = `${API_BASE_URL}${endpoint}`;
 
+  // `options` may carry an AbortSignal (e.g. thunkAPI.signal from Redux
+  // Toolkit thunks) — it is forwarded to fetch untouched so superseded
+  // requests can be cancelled instead of resolving out of order.
   const response = await fetch(url, {
     credentials: 'include', // همیشه کوکی‌ها را بفرست
     ...options,
@@ -192,6 +204,8 @@ export async function apiPutFormData(
 ): Promise<ApiResponse> {
   const url = `${API_BASE_URL}${endpoint}`;
   const response = await fetch(url, {
+    credentials: 'include',
+    ...options,
     method: 'PUT',
     headers: {
       // Content-Type را **ست نکنید**، مرورگر خودش با boundary صحیح ست می‌کند
@@ -199,8 +213,6 @@ export async function apiPutFormData(
       ...options.headers,
     },
     body: formData, // ارسال آبجکت FormData
-    credentials: 'include',
-    ...options,
   });
 
   // مدیریت خطا (مشابه apiFetch)

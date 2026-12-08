@@ -10,7 +10,10 @@ import {
   getUpcomingSeriesController,
 } from '../../controllers/public/contentController.js'; // مسیر صحیح
 
+import { publicCacheHeaders } from '../../middlewares/rateLimitMiddleware.js';
+
 const router = express.Router();
+router.use(publicCacheHeaders);
 
 // این روت‌ها عمومی هستند
 router.get('/hero-items', getHeroSliderItemsController);

@@ -30,9 +30,9 @@ const initialState: HomepageState = {
 // Thunk برای آیتم‌های Hero Slider
 export const fetchHeroSliderItems = createAsyncThunk<MediaItem[]>(
   'homepage/fetchHeroItems',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, signal }) => {
     try {
-      const responseData = await apiGet('/content/hero-items'); // اندپوینت سرور
+      const responseData = await apiGet('/content/hero-items', { signal }); // اندپوینت سرور
 
       if (responseData?.status === 'success' && responseData?.data?.items) {
         return responseData.data.items as MediaItem[];
@@ -47,17 +47,23 @@ export const fetchHeroSliderItems = createAsyncThunk<MediaItem[]>(
         message: apiError.message || 'خطا در واکشی آیتم‌های هیرو',
       } as AuthError);
     }
+  },
+  {
+    // از واکشی دوباره بخشی که داده‌اش موجود است جلوگیری می‌کند
+    condition: (_, { getState }) => {
+      const state = getState() as RootState;
+      return state.homepage.heroSliderItems.length === 0;
+    },
   }
 );
-
 // Thunk برای فیلم‌های پرطرفدار
 export const fetchTrendingMovies = createAsyncThunk<MediaItem[]>(
   'homepage/fetchTrendingMovies',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, signal }) => {
     // می‌توانید پارامترهای page/limit هم بگیرید
     try {
       // فرض کنید اندپوینتی برای فیلم‌های پرطرفدار دارید
-      const responseData = await apiGet('/content/trending-movies'); // یا /movies?sort=popularity&status=published
+      const responseData = await apiGet('/content/trending-movies', { signal }); // یا /movies?sort=popularity&status=published
       if (responseData?.status === 'success' && responseData?.data?.items) {
         // یا responseData.data.movies
         return responseData.data.items as MediaItem[];
@@ -68,15 +74,21 @@ export const fetchTrendingMovies = createAsyncThunk<MediaItem[]>(
   const apiError = error as ApiError;
       return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
+  },
+  {
+    // از واکشی دوباره بخشی که داده‌اش موجود است جلوگیری می‌کند
+    condition: (_, { getState }) => {
+      const state = getState() as RootState;
+      return state.homepage.trendingMovies.length === 0;
+    },
   }
 );
-
 // Thunk برای سریال‌های پیشنهادی
 export const fetchRecommendedShows = createAsyncThunk<MediaItem[]>(
   'homepage/fetchRecommendedShows',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, signal }) => {
     try {
-      const responseData = await apiGet('/content/recommended-shows'); // یا /series?filter=recommended...
+      const responseData = await apiGet('/content/recommended-shows', { signal }); // یا /series?filter=recommended...
       if (responseData?.status === 'success' && responseData?.data?.items) {
         return responseData.data.items as MediaItem[];
       } else {
@@ -86,15 +98,21 @@ export const fetchRecommendedShows = createAsyncThunk<MediaItem[]>(
   const apiError = error as ApiError;
       return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
+  },
+  {
+    // از واکشی دوباره بخشی که داده‌اش موجود است جلوگیری می‌کند
+    condition: (_, { getState }) => {
+      const state = getState() as RootState;
+      return state.homepage.recommendedShows.length === 0;
+    },
   }
 );
-
 // Thunk برای آیتم ویژه
 export const fetchFeaturedItem = createAsyncThunk<MediaItem>(
   'homepage/fetchFeaturedItem',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, signal }) => {
     try {
-      const responseData = await apiGet('/content/featured-item'); // یک آیتم خاص
+      const responseData = await apiGet('/content/featured-item', { signal }); // یک آیتم خاص
       if (responseData?.status === 'success' && responseData?.data?.item) {
         return responseData.data.item as MediaItem;
       } else {
@@ -104,13 +122,19 @@ export const fetchFeaturedItem = createAsyncThunk<MediaItem>(
   const apiError = error as ApiError;
       return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
+  },
+  {
+    // از واکشی دوباره بخشی که داده‌اش موجود است جلوگیری می‌کند
+    condition: (_, { getState }) => {
+      const state = getState() as RootState;
+      return state.homepage.featuredItem === null;
+    },
   }
-);
-export const fetchTop10Movies = createAsyncThunk<MediaItem[]>(
+);export const fetchTop10Movies = createAsyncThunk<MediaItem[]>(
   'homepage/fetchTop10Movies',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, signal }) => {
     try {
-      const responseData = await apiGet('/content/top-10-movies');
+      const responseData = await apiGet('/content/top-10-movies', { signal });
       if (responseData?.status === 'success' && responseData?.data?.items) {
         return responseData.data.items as MediaItem[];
       } else {
@@ -120,14 +144,20 @@ export const fetchTop10Movies = createAsyncThunk<MediaItem[]>(
   const apiError = error as ApiError;
       return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
+  },
+  {
+    // از واکشی دوباره بخشی که داده‌اش موجود است جلوگیری می‌کند
+    condition: (_, { getState }) => {
+      const state = getState() as RootState;
+      return state.homepage.top10Movies.length === 0;
+    },
   }
 );
-
 export const fetchTop10Series = createAsyncThunk<MediaItem[]>(
   'homepage/fetchTop10Series',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, signal }) => {
     try {
-      const responseData = await apiGet('/content/top-10-series');
+      const responseData = await apiGet('/content/top-10-series', { signal });
       if (responseData?.status === 'success' && responseData?.data?.items) {
         return responseData.data.items as MediaItem[];
       } else {
@@ -137,9 +167,15 @@ export const fetchTop10Series = createAsyncThunk<MediaItem[]>(
   const apiError = error as ApiError;
       return rejectWithValue({ message: apiError.message || '...' } as AuthError);
     }
+  },
+  {
+    // از واکشی دوباره بخشی که داده‌اش موجود است جلوگیری می‌کند
+    condition: (_, { getState }) => {
+      const state = getState() as RootState;
+      return state.homepage.top10Series.length === 0;
+    },
   }
 );
-
 // >>> اضافه کردن Thunk های جدید برای محتوای آتی <<<
 interface FetchUpcomingParams {
   limit?: number;
@@ -149,10 +185,11 @@ interface FetchUpcomingParams {
 export const fetchUpcomingMovies = createAsyncThunk<
   MediaItem[],
   FetchUpcomingParams | void // پارامترها اختیاری هستند
->('homepage/fetchUpcomingMovies', async (params, { rejectWithValue }) => {
+>('homepage/fetchUpcomingMovies', async (params, { rejectWithValue, signal }) => {
   try {
     const responseData = await apiGet(`/content/upcoming-movies`, {
       params: { page: params?.page, limit: params?.limit },
+      signal,
     });
 
     if (
@@ -170,15 +207,23 @@ export const fetchUpcomingMovies = createAsyncThunk<
       message: apiError.message || 'An unknown error occurred',
     });
   }
-});
-
+},
+  {
+    // از واکشی دوباره بخشی که داده‌اش موجود است جلوگیری می‌کند
+    condition: (_, { getState }) => {
+      const state = getState() as RootState;
+      return state.homepage.upcomingMovies.length === 0;
+    },
+  }
+);
 export const fetchUpcomingSeries = createAsyncThunk<
   MediaItem[],
   FetchUpcomingParams | void // پارامترها اختیاری هستند
->('homepage/fetchUpcomingSeries', async (params, { rejectWithValue }) => {
+>('homepage/fetchUpcomingSeries', async (params, { rejectWithValue, signal }) => {
   try {
     const responseData = await apiGet(`/content/upcoming-series`, {
       params: { page: params?.page, limit: params?.limit },
+      signal,
     });
     if (
       responseData &&
@@ -195,8 +240,15 @@ export const fetchUpcomingSeries = createAsyncThunk<
       message: apiError.message || 'An unknown error occurred',
     });
   }
-});
-
+},
+  {
+    // از واکشی دوباره بخشی که داده‌اش موجود است جلوگیری می‌کند
+    condition: (_, { getState }) => {
+      const state = getState() as RootState;
+      return state.homepage.upcomingSeries.length === 0;
+    },
+  }
+);
 // --- Slice ---
 const homepageSlice = createSlice({
   name: 'homepage',

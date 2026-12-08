@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import {
   Box,
   Typography,
@@ -23,16 +24,15 @@ import { MediaItem } from '@/types';
 interface HeroSlideProps {
   item: MediaItem;
   isActive: boolean; // برای کنترل انیمیشن‌ها وقتی اسلاید فعال است
+  priority?: boolean; // اسلاید اول هیرو: لود تصویر با اولویت (LCP)
 }
 
-export default function HeroSlide({ item, isActive }: HeroSlideProps) {
+export default function HeroSlide({ item, isActive, priority = false }: HeroSlideProps) {
   const [isFavorite, setIsFavorite] = useState(false);
 
   const handleFavoriteClick = () => {
     setIsFavorite(!isFavorite);
   };
-
-  console.log(item);
 
   return (
     <Box
@@ -45,9 +45,6 @@ export default function HeroSlide({ item, isActive }: HeroSlideProps) {
           md: '85vh',
           lg: 'calc(100vh - 64px)',
         }, // 64px ارتفاع Navbar
-        backgroundImage: `url(${item.backdropPath})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
         color: 'white',
         display: 'flex',
         flexDirection: 'column',
@@ -62,11 +59,23 @@ export default function HeroSlide({ item, isActive }: HeroSlideProps) {
           left: 0,
           right: 0,
           bottom: 0,
+          zIndex: 1,
           background:
             'linear-gradient(to top, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.3) 30%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.1) 80%, rgba(0,0,0,0) 100%)',
         },
       }}
     >
+      {/* بک‌دراپ با next/image (بهینه‌سازی + priority برای اسلاید اول) */}
+      {item.backdropPath && (
+        <Image
+          src={item.backdropPath}
+          alt={item.title}
+          fill
+          priority={priority}
+          sizes='100vw'
+          style={{ objectFit: 'cover', objectPosition: 'center' }}
+        />
+      )}
       <Box
         sx={{
           position: 'absolute',

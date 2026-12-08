@@ -1,7 +1,8 @@
 "use client";
+import { logger } from '@/lib/logger';
 
 import {
-  selectAuthIsLoading,
+  selectAuthIsInitializing,
   selectIsLoggedIn,
 } from "@/store/slices/authSlice";
 import { RootState } from "@/store/store";
@@ -32,16 +33,16 @@ export function useAuthProtection(options: UseAuthProtectionOptions = {}) {
   } = options;
   const router = useRouter();
   const isLoggedIn = useSelector(selectIsLoggedIn);
-  const isLoading = useSelector(selectAuthIsLoading);
+  const isLoading = useSelector(selectAuthIsInitializing);
   const currentUser = useSelector((state: RootState) => state.auth.user);
   useEffect(() => {
     if (isLoading) {
-      console.log("useAuthProtection: Still loading auth state...");
+      logger.debug("useAuthProtection: Still loading auth state...");
       return;
     }
 
     if (!isLoggedIn) {
-      console.log(
+      logger.debug(
         "useAuthProtection: User not logged in. Redirecting to",
         redirectTo
       );
@@ -50,13 +51,13 @@ export function useAuthProtection(options: UseAuthProtectionOptions = {}) {
     }
 
     if (allowedRoles && allowedRoles.length > 0 && currentUser) {
-      console.log(
+      logger.debug(
         `useAuthProtection: Checking roles. Allowed: ${allowedRoles.join(
           ", "
         )}, User role: ${currentUser.role}`
       );
       if (!allowedRoles.includes(currentUser.role as unknown as Role)) {
-        console.log(
+        logger.debug(
           `useAuthProtection: User role ${currentUser.role} not allowed. Redirecting to`,
           fallbackRedirect
         );
@@ -65,6 +66,7 @@ export function useAuthProtection(options: UseAuthProtectionOptions = {}) {
     }
   }, [
     isLoading,
+    isLoggedIn,
     currentUser,
     router,
     redirectTo,
