@@ -24,7 +24,53 @@ const transporter = nodemailer.createTransport({
  * @param {string} html - HTML content of the email
  */
 
+// Elastic Email HTTPS API (v4). Preferred where outbound SMTP ports are
+// blocked or reset by the network/VPN — this goes over 443 like any API.
+// Set ELASTICEMAIL_API_KEY (Settings > Manage API Keys in Elastic Email)
+// and EMAIL_FROM to a verified sender/domain in that account.
+const ELASTICEMAIL_API_URL =
+  'https://api.elasticemail.com/v4/emails/transactional';
+
+async function sendViaElasticEmailApi({ from, to, subject, html }) {
+  const response = await fetch(ELASTICEMAIL_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-ElasticEmail-ApiKey': process.env.ELASTICEMAIL_API_KEY,
+    },
+    body: JSON.stringify({
+      Recipients: { To: [to] },
+      Content: {
+        From: from,
+        Subject: subject,
+        Body: [{ ContentType: 'HTML', Content: html }],
+      },
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      `Elastic Email API ${response.status}: ${JSON.stringify(data)}`
+    );
+  }
+  return data;
+}
+
 export const sendEmail = async (to, subject, html) => {
+  const from = process.env.EMAIL_FROM || process.env.SMTP_USER;
+
+  if (process.env.ELASTICEMAIL_API_KEY) {
+    try {
+      const data = await sendViaElasticEmailApi({ from, to, subject, html });
+      logger.debug('Email sent successfully:', data?.MessageID);
+      return data;
+    } catch (error) {
+      logger.error('Error sending email:', error);
+      throw new Error('خطا در ارسال ایمیل فعال‌سازی.');
+    }
+  }
+
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     logger.error(
       'Email configuration is missing. Please check your environment variables.'
@@ -44,7 +90,7 @@ export const sendEmail = async (to, subject, html) => {
   }
 
   const mailOptions = {
-    from: process.env.EMAIL_FROM || process.env.SMTP_USER,
+    from,
     to,
     subject,
     html,

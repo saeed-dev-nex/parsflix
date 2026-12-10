@@ -4,7 +4,15 @@ const errorHandler = (err, req, res, next) => {
   err.statusCode = err.statusCode || 500;
   err.status = err.status || 'error';
 
-  logger.error('ERROR caught by errorHandler:', err);
+  // Operational client errors (401 guest check, 404, validation...) are
+  // expected traffic, not failures — one warn line, no stack flood.
+  if (err.isOperational && err.statusCode < 500) {
+    logger.warn(
+      `${req.method} ${req.originalUrl} -> ${err.statusCode} ${err.message}`
+    );
+  } else {
+    logger.error('ERROR caught by errorHandler:', err);
+  }
 
   // B25: framework-level errors get clean, API-shaped responses — the raw
   // body-parser 413 used to leak its internals (expected/limit/type).
